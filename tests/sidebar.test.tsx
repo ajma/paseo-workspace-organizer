@@ -282,21 +282,35 @@ it("keeps an unsaved draft when another client changes the organization", async 
   expect(getOrganization().groups.some((group: any) => group.id === "new")).toBe(true);
 });
 
-it("filters by status and reveals matches inside collapsed groups", () => {
+it("filters by status, keeping collapsed groups collapsed and still collapsible", async () => {
   show();
-  fireEvent.click(screen.getByRole("button", { name: "Collapse In progress" }));
-  expect(screen.queryByRole("checkbox", { name: "Filter status Running" })).toBeNull();
   openFilterTab("Status");
   fireEvent.click(screen.getByRole("checkbox", { name: "Filter status Running" }));
   expect(screen.getByRole("tab", { name: "Status, 1 selected" }).textContent).toBe("Status · 1");
   expect(screen.getByRole("button", { name: "Filters, 1 selected" }).textContent).toContain("Filters · 1");
   expect(screen.getByText("Restructure workspace navigation")).toBeTruthy();
   expect(screen.queryByText("Search by GitHub references")).toBeNull();
-  openFilterTab("Tags");
-  expect(screen.queryByRole("checkbox", { name: "Filter status Running" })).toBeNull();
-  expect(screen.getByText("Restructure workspace navigation")).toBeTruthy();
+  // Unlike search text, a filter leaves collapsing to the user: groups collapse and expand, and Collapse all works.
+  fireEvent.click(screen.getByRole("button", { name: "Collapse In progress" }));
+  await waitFor(() => expect(screen.queryByText("Restructure workspace navigation")).toBeNull());
+  expect(screen.getByRole("button", { name: "Expand In progress" }).textContent).toContain("1");
+  fireEvent.click(screen.getByRole("button", { name: "Expand In progress" }));
+  await waitFor(() => expect(screen.getByText("Restructure workspace navigation")).toBeTruthy());
+  expect((screen.getByRole("button", { name: "Collapse all groups" }) as HTMLButtonElement).disabled).toBeFalsy();
+  // Groups with no matches stay hidden while filtering.
+  expect(screen.queryByRole("button", { name: /^(Collapse|Expand) Later$/ })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+  expect(screen.getByRole("button", { name: /^(Collapse|Expand) Later$/ })).toBeTruthy();
+});
+
+it("keeps a group collapsed when a filter matches inside it", async () => {
+  show();
+  fireEvent.click(screen.getByRole("button", { name: "Collapse In progress" }));
+  await waitFor(() => expect(screen.queryByText("Restructure workspace navigation")).toBeNull());
+  openFilterTab("Host");
+  fireEvent.click(screen.getAllByRole("checkbox", { name: /^Filter host / })[0]);
   expect(screen.queryByText("Restructure workspace navigation")).toBeNull();
+  expect(screen.getByRole("button", { name: "Expand In progress" })).toBeTruthy();
 });
 
 it("filters by native workspace tags and organizer tags", () => {
@@ -1008,6 +1022,18 @@ it("offers to show the open workspace when its group is collapsed, and expands e
   expect(screen.getByRole("button", { name: "Collapse In progress" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Collapse Interface" })).toBeTruthy();
   await waitFor(() => expect(screen.queryByRole("button", { name: "Show current workspace" })).toBeNull());
+});
+
+it("shows the open workspace from a collapsed group while a filter is on", async () => {
+  render(<OrganizerSidebar theme={theme} layout={{ compact: true, platform: "web" }} active={{ workspace: { kind: "workspace", hostId: "local", id: "sidebar", key: workspaceKey("local", "sidebar") } as any, agent: null }}
+    navigation={{ openWorkspace: vi.fn(), openAgent: vi.fn(), openTerminal: vi.fn(), openProject: vi.fn() }} dismiss={vi.fn()} index={makeIndex()} />);
+  openFilterTab("Status");
+  fireEvent.click(screen.getByRole("checkbox", { name: "Filter status Running" }));
+  fireEvent.click(screen.getByRole("button", { name: "Collapse In progress" }));
+  await waitFor(() => expect(screen.queryByText("Restructure workspace navigation")).toBeNull());
+  fireEvent.click(screen.getByRole("button", { name: "Show current workspace" }));
+  await waitFor(() => expect(screen.getByText("Restructure workspace navigation")).toBeTruthy());
+  expect(screen.getByRole("button", { name: "Collapse In progress" })).toBeTruthy();
 });
 
 it("edits a group from Edit group, including its color, which tints its header or the whole group", async () => {

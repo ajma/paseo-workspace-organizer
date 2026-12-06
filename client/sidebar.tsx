@@ -299,7 +299,10 @@ function WorkspaceTree({ theme, navigation, active, layout, settings, runtime, c
   const value = settings.values;
   const queryActive = Boolean(query.trim());
   const filtersActive = hasFilters(filters);
-  const searching = queryActive || filtersActive;
+  // Search text opens every group so its matches show; filters only narrow the list, so collapsing stays the user's.
+  const searching = queryActive;
+  // Either one hides groups with nothing left to show.
+  const filtering = queryActive || filtersActive;
   const agentsByWorkspace = useAgentsByWorkspace();
   const tagGroups = useWorkspaces({ where: visibleWorkspace, groupBy: (workspace) => {
     const names = [...workspace.labels, ...(value.workspaces[workspace.ref.key]?.tags ?? [])].map(tagName).filter(Boolean);
@@ -485,7 +488,7 @@ function WorkspaceTree({ theme, navigation, active, layout, settings, runtime, c
   // `tints`: the tints of colored groups around this one that cover their whole group, outermost first.
   function renderGroups(parentId: string | null, depth = 0, tints: readonly string[] = []) {
     const siblings = groupLayout.children.get(parentId) ?? [];
-    return siblings.filter((group) => !searching || countMembers(group.id) > 0).map((group, position) => {
+    return siblings.filter((group) => !filtering || countMembers(group.id) > 0).map((group, position) => {
       const isCollapsed = !searching && collapsed.includes(group.id);
       const { header, body } = tintsFor(group);
       const sticky = stickyAt(depth);
@@ -537,7 +540,7 @@ function WorkspaceTree({ theme, navigation, active, layout, settings, runtime, c
   const headerBackground = { top: 0, background: theme.colors.surface0 };
   // Subgroups are separate items here, so each item carries the whole-group tints of the colored groups around it.
   function flatGroups(parentId: string | null, depth = 0, tints: readonly string[] = []): ListItem[] {
-    const siblings = (groupLayout.children.get(parentId) ?? []).filter((group) => !searching || countMembers(group.id) > 0);
+    const siblings = (groupLayout.children.get(parentId) ?? []).filter((group) => !filtering || countMembers(group.id) > 0);
     return siblings.flatMap((group) => {
       const isCollapsed = !searching && collapsed.includes(group.id);
       const { header, body } = tintsFor(group);
@@ -614,7 +617,8 @@ function WorkspaceTree({ theme, navigation, active, layout, settings, runtime, c
   // Collapse all / Expand all acts on the groups the current grouping shows. Any open group makes it Collapse all.
   const showsUngrouped = ownGroups && value.groups.length > 0 && ungrouped.length > 0;
   const ungroupedOpen = searching || !collapsed.includes(UNGROUPED);
-  const groupIds = ownGroups ? [...value.groups.map((group) => group.id), ...(showsUngrouped ? [UNGROUPED] : [])]
+  // Only the groups on screen, so hidden empty groups don't keep it saying Collapse all.
+  const groupIds = ownGroups ? [...value.groups.filter((group) => !filtering || countMembers(group.id) > 0).map((group) => group.id), ...(showsUngrouped ? [UNGROUPED] : [])]
     : groupBy === "none" ? [] : buckets.map((bucket) => `${groupBy}:${bucket.key}`);
   const anyOpen = groupIds.some((id) => !collapsed.includes(id));
   // The open workspace's sections, outermost first, for the Current workspace button to open when they're collapsed.
@@ -677,7 +681,7 @@ function WorkspaceTree({ theme, navigation, active, layout, settings, runtime, c
     </View>
     {(() => {
       const empty = !hasRows ? <Text key="empty" style={{ color: theme.colors.foregroundMuted, fontSize: font.md, padding: 16 }}>
-        {searching ? "No workspaces match. Adjust the search text or filters." : "No active workspaces. Create one with Paseo’s New workspace action."}
+        {filtering ? "No workspaces match. Adjust the search text or filters." : "No active workspaces. Create one with Paseo’s New workspace action."}
       </Text> : null;
       const contentStyle = { paddingHorizontal: layout.compact ? 4 : 6, paddingBottom: 20 };
       if (nativeSticky) {
