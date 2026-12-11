@@ -15,6 +15,7 @@ import { sampleCard } from "./card-sample";
 import type { Theme } from "./controls";
 import { font } from "./typography";
 import { useQueuedSave } from "./queued-save";
+import { useDevicePreferencesSync } from "./window-view";
 import { useBracketShortcuts } from "./paseo-shortcuts";
 
 // A settings row whose control sits beside the label on wide screens and below it on phones.
@@ -33,6 +34,7 @@ export function CardSettingsScreen({ theme, layout: surface }: Pick<PluginSurfac
   const settings = useSettings(cards);
   const device = useSettings(preferences);
   const { values: prefs, update: updatePrefs } = useQueuedSave(device);
+  useDevicePreferencesSync(device);
   const brackets = useBracketShortcuts();
   const [error, setError] = useState<string | null>(null);
   const [confirmingReset, setConfirmingReset] = useState(false);

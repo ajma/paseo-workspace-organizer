@@ -1,8 +1,9 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { CardSettingsScreen } from "../client/card-settings";
 import { OrganizerSidebar } from "../client/sidebar";
-import { getDocument, makeIndex, openedLinks, resetHost, theme } from "../preview/host";
+import { getDocument, makeIndex, openedLinks, reloadCalls, resetHost, theme } from "../preview/host";
+import { DEVICE_PREFERENCES_KEY } from "../client/web";
 
 beforeEach(resetHost);
 const settings = () => render(<CardSettingsScreen theme={theme} layout={{ compact: false, platform: "web" }} />);
@@ -139,4 +140,11 @@ it("chooses whether a colored group tints just its header or its whole group, on
   fireEvent.click(screen.getByRole("radio", { name: "Group colors Header" }));
   await waitFor(() => expect(getDocument("preferences").groupColorFill).toBe("header"));
   view.unmount();
+});
+
+it("re-reads the device preferences when another window saves them", () => {
+  settings();
+  reloadCalls.length = 0;
+  act(() => { window.dispatchEvent(new StorageEvent("storage", { key: DEVICE_PREFERENCES_KEY })); });
+  expect(reloadCalls).toContain("preferences");
 });

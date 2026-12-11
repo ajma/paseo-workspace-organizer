@@ -37,16 +37,51 @@ export function readLocalHostIds(): Set<string> {
   } catch { return new Set(); }
 }
 
-// The host picked in Groups from, as Paseo stores this plugin's device preferences (not a public contract), so the
-// copies agree before any sidebar has drawn. Off the web, or if unreadable, the sidebar works it out once drawn.
-export function readStoredSidebarHost(pluginId = "paseo-workspace-organizer"): string | null {
+// Where Paseo keeps this plugin's device preferences (not a public contract).
+export const DEVICE_PREFERENCES_KEY = "@paseo:plugin-device-settings:paseo-workspace-organizer/preferences";
+
+// The host picked in Groups from, as Paseo stores this plugin's device preferences, so the copies agree before any
+// sidebar has drawn. Off the web, or if unreadable, the sidebar works it out once drawn.
+export function readStoredSidebarHost(): string | null {
   if (Platform.OS !== "web") return null;
   try {
     const storage = Reflect.get(globalThis, "localStorage") as Storage | undefined;
-    const stored: unknown = JSON.parse(storage?.getItem(`@paseo:plugin-device-settings:${pluginId}/preferences`) ?? "null");
+    const stored: unknown = JSON.parse(storage?.getItem(DEVICE_PREFERENCES_KEY) ?? "null");
     const host = (stored as { values?: { sidebarHost?: unknown } } | null)?.values?.sidebarHost;
     return typeof host === "string" ? host : null;
   } catch { return null; }
+}
+
+// Each window's own sidebar view lives in its sessionStorage, which no other window shares; the last view used in
+// any window is kept in localStorage so a new window starts from it. Plain writes, so no window's save can be refused.
+export const WINDOW_VIEW_KEY = "@paseo-workspace-organizer:window-view";
+export const LAST_WINDOW_VIEW_KEY = "@paseo-workspace-organizer:last-window-view";
+type WritableStorage = Storage & { setItem(key: string, value: string): void };
+function webStorage(name: "sessionStorage" | "localStorage"): WritableStorage | null {
+  if (Platform.OS !== "web") return null;
+  try { return (Reflect.get(globalThis, name) as WritableStorage | undefined) ?? null; } catch { return null; }
+}
+// Null off the web (phones have one window), where the view stays in the device preferences.
+export function windowViewStorage(): { read(): { window: string | null; lastUsed: string | null }; write(value: string): void } | null {
+  const own = webStorage("sessionStorage"), shared = webStorage("localStorage");
+  if (!own) return null;
+  return {
+    read: () => { try { return { window: own.getItem(WINDOW_VIEW_KEY), lastUsed: shared?.getItem(LAST_WINDOW_VIEW_KEY) ?? null }; }
+      catch { return { window: null, lastUsed: null }; } },
+    write: (value) => { try { own.setItem(WINDOW_VIEW_KEY, value); shared?.setItem(LAST_WINDOW_VIEW_KEY, value); } catch { /* Full or blocked storage keeps the view for this session only. */ } },
+  };
+}
+
+// Calls back when another window writes the given localStorage key (the browser's storage event skips the writer).
+export function onStorageKeyChange(key: string, listener: () => void): () => void {
+  if (!canFloat()) return () => {};
+  type StorageTarget = { addEventListener(type: "storage", handle: (event: { key: string | null }) => void): void;
+    removeEventListener(type: "storage", handle: (event: { key: string | null }) => void): void };
+  const target = Reflect.get(globalThis, "window") as StorageTarget | undefined;
+  if (!target) return () => {};
+  const handle = (event: { key: string | null }) => { if (event.key === key) listener(); };
+  target.addEventListener("storage", handle);
+  return () => target.removeEventListener("storage", handle);
 }
 
 export function readHostColors(): Map<string, IdentityColor> {

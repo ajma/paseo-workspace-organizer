@@ -40,6 +40,7 @@ import { JumpToActiveButton, useJumpToActive } from "./jump-to-active";
 import { collapsedAround, groupChain } from "../shared/jump-to-active";
 import { Collapsible, TurningChevron } from "./collapsible";
 import { backgroundBehind, historyShortcutLabel, hostBadge, isElectron, onHistoryInput, readHostAppearance, readLocalHostIds } from "./web";
+import { useDevicePreferencesSync, useWindowView } from "./window-view";
 import { detectedStatus, workspaceEntry } from "../shared/workspace-entry";
 import type { PluginWorkspaceSnapshot } from "@getpaseo/plugin";
 import type { ToolbarChip } from "../shared/toolbar";
@@ -179,6 +180,9 @@ export function OrganizerSidebar(props: PluginSidebarViewProps & { index: Worksp
   const device = useSettings(preferences);
   // Per-device preferences, with quick successive changes saved one after another.
   const { values: prefs, update: updatePrefs } = useQueuedSave(device);
+  useDevicePreferencesSync(device);
+  // Collapsed groups, sort and grouping belong to this window, so two windows can differ.
+  const { view, update: updateView } = useWindowView(prefs, updatePrefs);
   const runtime = useWorkspaceIndex(props.index);
   // Paseo only tells this sidebar about organization changes it saved itself; the index reports the host's revision,
   // so an edit made outside Paseo (a script adding links) reloads it here, once per new revision.
@@ -226,23 +230,23 @@ export function OrganizerSidebar(props: PluginSidebarViewProps & { index: Worksp
     card={card}
     // Without a browser-tab opener, rows fall back to the default browser.
     openInBrowser={!prefs || prefs.linksInPaseo ? props.openInBrowser : undefined}
-    collapsed={prefs ? prefs.collapsed : []}
-    canCollapse={Boolean(prefs)}
-    toggleCollapsed={(id) => updatePrefs((values) => ({ ...values, collapsed: values.collapsed.includes(id)
+    collapsed={view ? view.collapsed : []}
+    canCollapse={Boolean(view)}
+    toggleCollapsed={(id) => updateView((values) => ({ ...values, collapsed: values.collapsed.includes(id)
       ? values.collapsed.filter((item) => item !== id) : [...values.collapsed, id] }))}
-    setCollapsed={(ids, collapse) => updatePrefs((values) => ({ ...values, collapsed: collapse
+    setCollapsed={(ids, collapse) => updateView((values) => ({ ...values, collapsed: collapse
       ? [...new Set([...values.collapsed, ...ids])] : values.collapsed.filter((item) => !ids.includes(item)) }))}
-    sort={prefs ? prefs.sort : "manual"}
-    canSort={Boolean(prefs)}
-    setSort={(sort) => updatePrefs((values) => ({ ...values, sort }))}
+    sort={view ? view.sort : "manual"}
+    canSort={Boolean(view)}
+    setSort={(sort) => updateView((values) => ({ ...values, sort }))}
     hostChoice={hostChoice}
     toolbar={prefs ? { order: prefs.toolbarOrder, labels: prefs.toolbarLabels,
       setOrder: (toolbarOrder) => updatePrefs((values) => ({ ...values, toolbarOrder })),
       setLabels: (toolbarLabels) => updatePrefs((values) => ({ ...values, toolbarLabels })) } : undefined}
     stickyHeaders={prefs ? prefs.stickyHeaders : true}
     groupColorFill={prefs ? prefs.groupColorFill : "group"}
-    groupBy={prefs ? prefs.groupBy : "groups"}
-    setGroupBy={(groupBy) => updatePrefs((values) => ({ ...values, groupBy }))}
+    groupBy={view ? view.groupBy : "groups"}
+    setGroupBy={(groupBy) => updateView((values) => ({ ...values, groupBy }))}
     displayError={device.status === "invalid" || device.status === "error" ? device.error : device.saveError} />;
 }
 

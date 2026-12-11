@@ -9,6 +9,7 @@ import { agent, archiveCalls, changeOrganization, failArchives, failRenames, get
 import { placeSidebar } from "../client/sidebar-placement";
 import { emptyDetails, workspaceKey } from "../shared/organization";
 import * as search from "../shared/search";
+import { LAST_WINDOW_VIEW_KEY, WINDOW_VIEW_KEY } from "../client/web";
 
 beforeEach(resetHost);
 const show = () => render(<OrganizerSidebar theme={theme} layout={{ compact: true, platform: "web" }}
@@ -600,7 +601,7 @@ it("shows every workspace in one list with no group headers when grouping is Non
   show();
   fireEvent.click(screen.getByRole("button", { name: "Group by, currently Your groups" }));
   fireEvent.click(screen.getByRole("button", { name: "Group by None" }));
-  await waitFor(() => expect(getDocument("preferences").groupBy).toBe("none"));
+  await waitFor(() => expect(windowView().groupBy).toBe("none"));
   expect(screen.getByRole("button", { name: "Group by, currently None" })).toBeTruthy();
   // No headers of any kind, and nothing to collapse.
   expect(screen.queryAllByRole("button", { name: /^(Collapse|Expand) / })).toEqual([]);
@@ -723,13 +724,15 @@ it("collapses and expands every group in one press, for your groups and automati
   view.unmount();
 });
 
-it("saves quick changes to device preferences one after another, without a conflict", async () => {
+const windowView = () => JSON.parse(sessionStorage.getItem(WINDOW_VIEW_KEY) ?? "null");
+
+it("keeps quick collapses in this window's view, without a conflict", async () => {
   show();
   const later = screen.getByRole("button", { name: "Collapse Later" });
   const interfaceGroup = screen.getByRole("button", { name: "Collapse Interface" });
   // Two presses before the sidebar redraws, as with a quick double click on two headers.
   act(() => { later.click(); interfaceGroup.click(); });
-  await waitFor(() => expect([...getDocument("preferences").collapsed].sort()).toEqual(["interface", "later"]));
+  await waitFor(() => expect([...windowView().collapsed].sort()).toEqual(["interface", "later"]));
   expect(screen.queryByText(/Settings changed elsewhere/)).toBeNull();
   expect(screen.getByRole("button", { name: "Expand Later" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Expand Interface" })).toBeTruthy();
@@ -1063,4 +1066,58 @@ it("edits a group from Edit group, including its color, which tints its header o
   fireEvent.click(screen.getByRole("radio", { name: "No color" }));
   fireEvent.click(screen.getByRole("button", { name: "Save group" }));
   await waitFor(() => expect(screen.queryAllByTestId("group-tint")).toEqual([]));
+});
+
+it("keeps collapsing, sorting and grouping to this window, leaving the shared device preferences alone", async () => {
+  const view = show();
+  fireEvent.click(screen.getByRole("button", { name: "Collapse Later" }));
+  await waitFor(() => expect(windowView().collapsed).toEqual(["later"]));
+  fireEvent.click(screen.getByRole("button", { name: "Group by, currently Your groups" }));
+  fireEvent.click(screen.getByRole("button", { name: "Group by Project" }));
+  await waitFor(() => expect(windowView().groupBy).toBe("project"));
+  // Another window saving its own view can't collide with this one: nothing here wrote the shared document.
+  expect(getDocument("preferences")).toEqual({ collapsed: [] });
+  // The window keeps its view across a reload.
+  view.unmount();
+  show();
+  expect(screen.getByRole("button", { name: "Group by, currently Project" })).toBeTruthy();
+});
+
+it("starts a new window from the last view used in any window", async () => {
+  const view = show();
+  fireEvent.click(screen.getByRole("button", { name: "Collapse Later" }));
+  await waitFor(() => expect(JSON.parse(localStorage.getItem(LAST_WINDOW_VIEW_KEY) ?? "null")?.collapsed).toEqual(["later"]));
+  view.unmount();
+  // A new window has no view of its own yet.
+  sessionStorage.clear();
+  show();
+  expect(screen.getByRole("button", { name: "Expand Later" })).toBeTruthy();
+});
+
+it("keeps this window's view when another window changes its own", async () => {
+  const view = show();
+  fireEvent.click(screen.getByRole("button", { name: "Collapse Later" }));
+  await waitFor(() => expect(windowView().collapsed).toEqual(["later"]));
+  localStorage.setItem(LAST_WINDOW_VIEW_KEY, JSON.stringify({ collapsed: [], sort: "manual", groupBy: "none" }));
+  view.unmount();
+  show();
+  expect(screen.getByRole("button", { name: "Expand Later" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Group by, currently Your groups" })).toBeTruthy();
+});
+
+it("starts from the collapsed groups saved in device preferences before views were per window", () => {
+  setDocument("preferences", { collapsed: ["later"], groupBy: "groups" });
+  show();
+  expect(screen.getByRole("button", { name: "Expand Later" })).toBeTruthy();
+});
+
+it("re-reads the shared device preferences when another window saves them", () => {
+  show();
+  reloadCalls.length = 0;
+  act(() => { window.dispatchEvent(new StorageEvent("storage", { key: "@paseo:plugin-device-settings:paseo-workspace-organizer/preferences" })); });
+  expect(reloadCalls).toContain("preferences");
+  // Other keys, such as another window's view, don't reload anything.
+  reloadCalls.length = 0;
+  act(() => { window.dispatchEvent(new StorageEvent("storage", { key: LAST_WINDOW_VIEW_KEY })); });
+  expect(reloadCalls).toEqual([]);
 });

@@ -75,7 +75,8 @@ When you run a dozen agents at once, a flat list of workspaces stops working. **
 ### 🎛️ Make it yours
 - **A toolbar you arrange.** Drag the chips into any order, hide their text for an icon-only bar from the ⋯ menu, and get hover hints.
 - **Sort** by manual order, recent activity, name or newest.
-- **Per-device preferences** for the view, sort, grouping, collapsed groups, title lines, sticky headers and where links open.
+- **Per-window view**: sort, grouping and collapsed groups, so two Paseo windows can show the sidebar differently.
+- **Per-device preferences** for title lines, the toolbar, sticky headers and where links open.
 
 ### 🌐 Built for many hosts
 - See workspaces from **every connected host** in one list, with each host's color and badge.
@@ -95,7 +96,7 @@ When you run a dozen agents at once, a flat list of workspaces stops working. **
 | **Toolbar** | Search · Filters · Saved · View · Group · Sort · reorderable chips · ⋯ menu with Groups from (when several hosts run it), button labels toggle and plugin settings · hover hints · two-line layout in narrow sidebars |
 | **Celebrations** | Confetti and a recap when a PR merges · open or archive the workspace from the recap · ⌥O / ⌥A shortcuts · verb, emoji, issue recap and confetti settings · preview from ⌘K · desktop and web |
 | **GitHub** | Paseo-detected PRs · automatic PR lookup by branch via `gh` · manual PR and issue links across repositories · bare #numbers looked up in the workspace's repository · issues named in a workspace's title or branch linked automatically · status cached and refreshed |
-| **Polish** | Paseo-native look · smooth animations that respect reduced motion · per-device preferences · settings shared across clients |
+| **Polish** | Paseo-native look · smooth animations that respect reduced motion · per-window view · per-device preferences · settings shared across clients |
 
 See the [**user guide**](docs/guide.md) for exactly how each feature behaves.
 
@@ -118,7 +119,8 @@ Then press **Group → New group** and start dragging workspaces in. Row fields,
 ## Your data
 
 - **Groups, notes, tags, links, saved searches and celebration settings** are stored in Paseo's settings on the installation's host, and every connected client shares them.
-- **View, sort, grouping, collapsed groups, the toolbar layout, sticky headers and where links open** are saved on each device.
+- **Sort, grouping and collapsed groups** are kept per window in the desktop app and on the web (a new window starts from the last ones used), and on the device on a phone.
+- **Title lines, the toolbar layout, sticky headers and where links open** are saved on each device.
 - The plugin **renames a workspace only when you choose Rename…**, and never changes labels, branches or files.
 - **Removing the plugin** deletes its settings.
 
