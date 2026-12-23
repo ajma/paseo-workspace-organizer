@@ -12,11 +12,14 @@ export function createRemoteWorkspaces(connect: (hostId: string) => ReturnType<t
   let version = 0, disposed = false;
   const notify = () => { version++; listeners.forEach((listener) => listener()); };
   function watch(hostId: string) {
-    const state = { workspaces: new Map<string, PaseoWorkspace>(), stop: () => {} };
+    // A list that never got its first page has no subscription to release; only the signal removes it.
+    const lifetime = new AbortController();
+    const state = { workspaces: new Map<string, PaseoWorkspace>(), stop: () => lifetime.abort() };
     hosts.set(hostId, state);
     let paseo: ReturnType<typeof getPaseoClient>;
     try { paseo = connect(hostId); } catch { hosts.delete(hostId); return; }
-    void paseo.workspaces.list({ subscribe: {}, page: { limit: 200 } }).then((result) => {
+    const observed = { subscribe: {}, page: { limit: 200 }, signal: lifetime.signal };
+    void paseo.workspaces.list(observed).then((result) => {
       if (disposed || hosts.get(hostId) !== state) { void result.subscription.release(); return; }
       const unobserve = result.subscription.subscribe({
         snapshot: ({ entries }) => { state.workspaces = new Map(entries.map((workspace) => [workspace.id, workspace])); notify(); },
@@ -29,7 +32,7 @@ export function createRemoteWorkspaces(connect: (hostId: string) => ReturnType<t
         // A dropped host is watched again the next time it is listed as online.
         error: () => { if (hosts.get(hostId) === state) { state.stop(); hosts.delete(hostId); notify(); } },
       });
-      state.stop = () => { unobserve(); void result.subscription.release(); };
+      state.stop = () => { unobserve(); void result.subscription.release(); lifetime.abort(); };
     }, () => { if (hosts.get(hostId) === state) hosts.delete(hostId); });
   }
   return {
