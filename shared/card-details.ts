@@ -57,7 +57,7 @@ export function activityDetail(at: number | null): string | null {
 
 type DetailModel = {
   title: string; indicatorLabel: string | null; statusSince?: number | null;
-  project: string; projectPath?: string | null; workspaceName: string | null; hostLabel?: string;
+  project: string | null; projectPath?: string | null; workspaceName: string | null; hostLabel?: string;
   agent: { provider: string; model: string | null; modelId?: string | null; thinking: string | null; status?: string | null } | null;
   branch: string | null; git: { dirty: boolean | null; ahead: number | null; behind: number | null } | null;
   directory: string | null; labels: { name: string; color: string | null; source?: "label" | "tag" }[];

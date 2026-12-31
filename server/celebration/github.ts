@@ -44,7 +44,9 @@ export function identify(workspace: Workspace): Identity | null {
   const root =
     checkout?.isGit && checkout.isPaseoOwnedWorktree
       ? checkout.mainRepoRoot
-      : workspace.projectRootPath;
+      // A workspace without a project has no project folder, only its own.
+      : workspace.projectRootPath ?? workspace.workspaceDirectory;
+  if (!root) return null;
   return { root, branch, repository, prNumber: pr?.number ?? null };
 }
 export async function captureDirectory(cwd: string, signal: AbortSignal): Promise<Identity | null> {

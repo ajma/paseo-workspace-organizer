@@ -34,6 +34,7 @@ if (!showcase) {
     workspace("mobile", "Polish compact sidebar layout", { indicator: "done", indicatorLabel: "Done", status: "done",
       lastPromptAt: minutesAgo(300), statusEnteredAt: minutesAgo(281), createdAt: minutesAgo(5000) }),
     workspace("notes", "Explore next ideas", { projectId: "notes", projectDisplayName: "notes", branch: null, indicator: "done", indicatorLabel: "Done", status: "done" }),
+    workspace("scratch", "Scratch workspace", { projectId: null, kind: "directory", branch: null, indicator: "done", indicatorLabel: "Done", status: "done" }),
   ]);
   setAgents([agent("main", "sidebar", { status: "running", lastActivityAt: minutesAgo(1) }),
     agent("sub-1", "sidebar", { parentAgentId: "main", status: "running" }), agent("sub-2", "sidebar", { parentAgentId: "main", status: "running" }),

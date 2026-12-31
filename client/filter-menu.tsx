@@ -13,6 +13,7 @@ import { childChecked, groupState, toggleChild, toggleGroup, type GroupState } f
 import { readHostColors } from "./web";
 import { identityColor, identityText, identityTint, isDarkSurface, tagGroupColor, type IdentityColor } from "../shared/identity-colors";
 import { exactTagPrefix, facetKey, tagName } from "../shared/search";
+import { NO_PROJECT } from "../shared/grouping";
 
 // Tag groups carry their individual tags as children, drawn indented beneath the group.
 export type FilterOption = { id: string; label: string; project?: ProjectRef; children?: FilterOption[]; exact?: boolean };
@@ -88,7 +89,8 @@ export function FilterMenu({ theme, tab, onTab, filters, onToggle, onSetTags, on
   const listed = options.flatMap((option) => [option, ...(option.children ?? []).map((child) => ({ ...child, exact: true }))]);
   const choices: FilterOption[] = [...listed, ...selected.filter((id) => !listed.some((option) => option.id === id)).map((id) => ({
     id, exact: id.startsWith(exactTagPrefix),
-    label: tab === "tags" ? id.replace(exactTagPrefix, "") : `${tab === "hostIds" ? "Unavailable host" : "Unavailable project"} (${id})`,
+    label: tab === "tags" ? id.replace(exactTagPrefix, "") : tab === "projectKeys" && id === NO_PROJECT.key ? NO_PROJECT.title
+      : `${tab === "hostIds" ? "Unavailable host" : "Unavailable project"} (${id})`,
   }))];
   // Drawn inside the toolbar's dropdown, which gives it its panel and animation.
   return <View>

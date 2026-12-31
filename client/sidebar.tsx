@@ -6,7 +6,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { descendants, preferences, dissolveGroup, emptyDetails, matchesSearch, mergeLinks, orderLinks, organization, placeGroup, placeWorkspace, searchTerms,
   type Group, type Organization } from "../shared/organization";
-import { prBucket, prBuckets, type GroupBy } from "../shared/grouping";
+import { compareProjects, NO_PROJECT, prBucket, prBuckets, projectBucket, type GroupBy } from "../shared/grouping";
 import { useDragDrop, useDragging, useTargetGroup, type DragPayload, type DropPosition } from "./drag";
 import { Button, ErrorText, type Theme } from "./controls";
 import { GroupEditor, groupPath, RenameEditor, WorkspaceEditor, type Save } from "./editors";
@@ -144,7 +144,8 @@ const WorkspaceRow = memo(function WorkspaceRow({ reference, theme, navigation, 
   const render = (agent: CardModel["agent"]) => <WorkspaceCardView theme={theme} model={{ ...base, agent }} fields={card.fields}
     labelLimit={card.labelLimit} titleLines={card.titleLines} active={active}
     nodeRef={nodeRef} observeVisibility backdrop={backdrop} dropLine={dnd.position === "inside" ? null : dnd.position}
-    projectIcon={<ProjectIconView project={workspace.project} store={icons} installationHostId={installationHostId} size={font.md} color={theme.colors.foregroundMuted} />}
+    // Without a project, the row falls back to its agent's mark or status ring.
+    projectIcon={workspace.project ? <ProjectIconView project={workspace.project} store={icons} installationHostId={installationHostId} size={font.md} color={theme.colors.foregroundMuted} /> : undefined}
     onOpen={() => navigation.openWorkspace(reference)}
     actions={{
       onArchive: archive,
@@ -331,8 +332,7 @@ function WorkspaceTree({ theme, navigation, active, layout, settings, runtime, c
     const single = children.length === 1 && children[0].toLowerCase() === group.key;
     return { id: group.key, label, children: single ? [] : children.map((tag) => ({ id: exactTag(tag), label: tag })) };
   }).sort((a, b) => a.label.localeCompare(b.label));
-  const projectGroups = useWorkspaces({ where: visibleWorkspace, groupBy: (workspace) => ({
-    key: workspace.project.key, title: workspace.projectDisplayName }) });
+  const projectGroups = useWorkspaces({ where: visibleWorkspace, groupBy: projectBucket });
   const projectRefs = new Map(useProjects().map((ref) => [ref.key, ref]));
   const hostLabels = new Map(hosts.map((host) => [host.serverId, host.label]));
   const projectNames = new Map<string, number>();
@@ -343,12 +343,13 @@ function WorkspaceTree({ theme, navigation, active, layout, settings, runtime, c
   // Name each project plainly; add "on <host>" only when another listed project shares its name.
   const projectOptions = projectGroups.map((group) => {
     const name = group.title ?? group.key;
+    if (group.key === NO_PROJECT.key) return { id: group.key, label: name };
     const hostId = group.items[0]?.hostId;
     const shared = (projectNames.get(name.toLowerCase()) ?? 0) > 1;
     const hostLabel = hostId && (hostLabels.get(hostId) ?? hostId);
     return { id: group.key, label: shared && hostLabel ? `${name} on ${hostLabel}` : name,
       project: projectRefs.get(group.key) };
-  }).sort((a, b) => a.label.localeCompare(b.label));
+  }).sort((a, b) => compareProjects({ key: a.id, title: a.label }, { key: b.id, title: b.label }));
   const projectByKey = new Map(projectOptions.map((option) => [option.id, option]));
   const prStatesFor = (workspace: Snapshot) => {
     const pulls = mergeLinks(entryFor(workspace.hostId, workspace.id)?.links ?? [], value.workspaces[workspace.ref.key]?.links ?? [])
@@ -359,7 +360,7 @@ function WorkspaceTree({ theme, navigation, active, layout, settings, runtime, c
   };
   const factsFor = (workspace: Snapshot, withPrStates: boolean) => ({ indicator: workspace.indicator,
     tags: [...workspace.labels, ...(value.workspaces[workspace.ref.key]?.tags ?? [])],
-    hostId: workspace.hostId, projectKey: workspace.project.key, prStates: withPrStates ? prStatesFor(workspace) : undefined });
+    hostId: workspace.hostId, projectKey: projectBucket(workspace).key, prStates: withPrStates ? prStatesFor(workspace) : undefined });
   const groupPaths = new Map<string, string>();
   const matchesQuery = (workspace: Snapshot) => {
     if (!queryActive) return true;
@@ -381,7 +382,10 @@ function WorkspaceTree({ theme, navigation, active, layout, settings, runtime, c
   // Filter and sort once. Manual groups are laid out from the items in the single bucket.
   const shownGroups = useWorkspaces({ where: shown, orderBy, groupBy: (workspace) => {
     if (groupBy === "host") return { key: workspace.hostId, title: hostLabels.get(workspace.hostId) ?? workspace.hostId };
-    if (groupBy === "project") return { key: workspace.project.key, title: projectByKey.get(workspace.project.key)?.label ?? workspace.projectDisplayName };
+    if (groupBy === "project") {
+      const bucket = projectBucket(workspace);
+      return { key: bucket.key, title: projectByKey.get(bucket.key)?.label ?? bucket.title };
+    }
     if (groupBy === "pr") return prBucket(prStatesFor(workspace));
     return "all";
   } });
@@ -393,7 +397,7 @@ function WorkspaceTree({ theme, navigation, active, layout, settings, runtime, c
     title: fixedOrder?.find((bucket) => bucket.key === group.key)?.title ?? group.title ?? group.key })).sort((a, b) => fixedOrder
     ? fixedOrder.findIndex((bucket) => bucket.key === a.key) - fixedOrder.findIndex((bucket) => bucket.key === b.key)
     : groupBy === "host" ? hosts.findIndex((host) => host.serverId === a.key) - hosts.findIndex((host) => host.serverId === b.key)
-    : a.title.localeCompare(b.title));
+    : compareProjects(a, b));
   const save: Save = (next, revision) => settings.save(next, revision);
   const closeEditor = () => { setEditor(null); if (settings.saveError) void settings.reload(); };
   const busy = settings.saving || editor !== null;

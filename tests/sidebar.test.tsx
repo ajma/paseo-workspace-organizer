@@ -1121,3 +1121,52 @@ it("re-reads the shared device preferences when another window saves them", () =
   act(() => { window.dispatchEvent(new StorageEvent("storage", { key: LAST_WINDOW_VIEW_KEY })); });
   expect(reloadCalls).toEqual([]);
 });
+
+// Paseo gives a workspace created without a project a null project.
+const showWithProjectless = () => {
+  setWorkspaces([workspace("scratch", "Scratch pad", { projectId: null }), workspace("zebra", "Stripe work", { projectId: "zebra", projectDisplayName: "zebra" }),
+    workspace("remote", "Remote scratch", { projectId: null, hostId: "remote" })]);
+  return show();
+};
+
+it("lists workspaces that belong to no project", () => {
+  showWithProjectless();
+  const row = screen.getByRole("button", { name: /^Open Scratch pad/ }).closest('[data-testid="workspace-row"]') as HTMLElement;
+  expect(within(row).queryByText(/null|No project/)).toBeNull();
+  expect(screen.getByRole("button", { name: /^Open Stripe work/ })).toBeTruthy();
+});
+
+it("groups workspaces without a project under No project, after every project", async () => {
+  showWithProjectless();
+  fireEvent.click(screen.getByRole("button", { name: "Group by, currently Your groups" }));
+  fireEvent.click(screen.getByRole("button", { name: "Group by Project" }));
+  await waitFor(() => expect(screen.getAllByRole("button", { name: /^Collapse (zebra|No project)/ }).map((header) => header.getAttribute("aria-label")))
+    .toEqual(["Collapse zebra", "Collapse No project"]));
+});
+
+it("filters to workspaces without a project", () => {
+  showWithProjectless();
+  openFilterTab("Project");
+  const option = screen.getByRole("checkbox", { name: "Filter project No project" });
+  expect(within(option).getByLabelText("2 workspaces")).toBeTruthy();
+  fireEvent.click(option);
+  expect(screen.getByRole("button", { name: /^Open Scratch pad/ })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /^Open Stripe work/ })).toBeNull();
+});
+
+it("doesn't call a workspace's name its project when it has none", () => {
+  setWorkspaces([workspace("scratch", "Fix totals", { projectId: null, name: "scratch-pad" })]);
+  setDocument("cards", { mode: "full" });
+  show();
+  expect(screen.getByLabelText("Workspace scratch-pad")).toBeTruthy();
+  expect(screen.queryByLabelText("Project scratch-pad")).toBeNull();
+});
+
+it("keeps naming a No project filter after the last such workspace is gone", async () => {
+  showWithProjectless();
+  openFilterTab("Project");
+  fireEvent.click(screen.getByRole("checkbox", { name: "Filter project No project" }));
+  act(() => setWorkspaces([workspace("zebra", "Stripe work", { projectId: "zebra", projectDisplayName: "zebra" })]));
+  expect(screen.getByRole("checkbox", { name: "Filter project No project" })).toBeTruthy();
+  expect(screen.queryByText(/Unavailable project/)).toBeNull();
+});
