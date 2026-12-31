@@ -14,7 +14,7 @@ export type CardLink = { url: string; kind: "pr" | "issue"; repository: string; 
 // Everything a row can draw, independent of where the data came from (live workspace or settings sample).
 export type CardModel = {
   title: string; workspaceName: string | null; indicator: string; indicatorLabel: string | null;
-  project: string; hostLabel?: string; hostColor?: IdentityColor | null; hostIconOnly?: boolean; projectPath?: string | null;
+  project: string | null; hostLabel?: string; hostColor?: IdentityColor | null; hostIconOnly?: boolean; projectPath?: string | null;
   statusSince?: number | null; lastActivityAt?: number | null;
   agent: { provider: string; iconSvg: string | null; model: string | null; thinking: string | null; modelId?: string | null; status?: string | null } | null;
   branch: string | null; git: { dirty: boolean | null; ahead: number | null; behind: number | null } | null;
@@ -86,7 +86,7 @@ export function fieldItems(model: CardModel, theme: Theme, options: { fields: Re
       color: model.hostColor ? identity(model.hostColor) : tone("host") }] });
   const project = [has("project") ? model.project : null,
     has("workspaceName") && model.workspaceName && model.workspaceName !== model.title ? model.workspaceName : null].filter(Boolean).join(" › ");
-  if (project) items.push({ key: "project", label: `Project ${project}`, pieces: [{ text: options.full && model.projectPath
+  if (project) items.push({ key: "project", label: `${has("project") && model.project ? "Project" : "Workspace"} ${project}`, pieces: [{ text: options.full && model.projectPath
     ? `${project} · ${displayPath(model.projectPath, true)}` : project, color: tone("project") }] });
   const agent = model.agent;
   if (agent && (has("agentBrand") || has("model") || has("thinking"))) {

@@ -16,7 +16,9 @@ export const workspace = (id: string, title: string, extra: Record<string, any> 
   projectRootPath: "/work/paseo", projectKind: "git", kind: "worktree", labels: [], branch: `feature/${id}`,
   background: false, archivingAt: null, indicator: "running", indicatorLabel: "Running", status: "running", ...extra,
   ref: ref(id, extra.hostId ?? "local"),
-  project: { kind: "project", id: extra.projectId ?? "paseo", hostId: extra.hostId ?? "local", key: workspaceKey(extra.hostId ?? "local", extra.projectId ?? "paseo") },
+  // Like Paseo, a workspace created without a project has a null project and null project fields.
+  ...(extra.projectId === null ? { projectDisplayName: null, projectRootPath: null, projectKind: null } : {}),
+  project: extra.projectId === null ? null : { kind: "project", id: extra.projectId ?? "paseo", hostId: extra.hostId ?? "local", key: workspaceKey(extra.hostId ?? "local", extra.projectId ?? "paseo") },
 });
 const sampleWorkspaces = () => [workspace("sidebar", "Restructure workspace navigation", { labels: ["plugin"], branch: "feature/sidebar-organizer" }),
   workspace("search", "Search by GitHub references", { indicator: "needs_input", indicatorLabel: "Needs input", labels: ["search"] }),
@@ -119,12 +121,12 @@ export function makeIndex(extra: { entries?: any[]; github?: Record<string, any>
 }
 export function useProjects() {
   useSyncExternalStore(subscribe, () => version);
-  return [...new Map(workspaces.map((item) => [item.project.key, item.project])).values()];
+  return [...new Map(workspaces.flatMap((item) => item.project ? [[item.project.key, item.project] as const] : [])).values()];
 }
 export function useProject(reference: any, selector?: (snapshot: any) => any) {
   useSyncExternalStore(subscribe, () => version);
-  const item = workspaces.find((workspace) => workspace.project.key === reference.key);
-  if (!item) return null;
+  const item = workspaces.find((workspace) => workspace.project?.key === reference.key);
+  if (!item?.project) return null;
   const snapshot = { ref: item.project, hostId: item.hostId, displayName: item.projectDisplayName, rootPath: item.projectRootPath,
     kind: item.projectKind, iconRevision: item.projectIconRevision ?? null };
   return selector ? selector(snapshot) : snapshot;

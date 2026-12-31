@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { groupByModes, prBucket } from "../shared/grouping";
+import { compareProjects, groupByModes, NO_PROJECT, prBucket, projectBucket } from "../shared/grouping";
 import { preferencesSchema, emptyDetails, organizationSchema, placeGroup, placeWorkspace } from "../shared/organization";
 
 it("offers your groups, host, project, PR status and none", () => {
@@ -50,4 +50,14 @@ it("drops a group before another or inside one, never inside itself", () => {
   expect(outward!.groups.map((group) => [group.id, group.parentId])).toEqual([["a", null], ["b", null], ["a1", null]]);
   expect(placeGroup(org(), "a", { parentId: "a1", before: null })).toBeNull();
   expect(placeGroup(org(), "a", { parentId: "a", before: null })).toBeNull();
+});
+
+it("puts workspaces without a project in one No project bucket, after every project", () => {
+  expect(projectBucket({ project: null, projectDisplayName: null })).toEqual(NO_PROJECT);
+  const zebra = projectBucket({ project: { key: "z" }, projectDisplayName: "zebra" });
+  expect(zebra).toEqual({ key: "z", title: "zebra" });
+  // A project without a display name is still told apart by its key.
+  const unnamed = projectBucket({ project: { key: "a" }, projectDisplayName: null });
+  expect(unnamed).toEqual({ key: "a", title: "a" });
+  expect([NO_PROJECT, zebra, unnamed].sort(compareProjects)).toEqual([unnamed, zebra, NO_PROJECT]);
 });
