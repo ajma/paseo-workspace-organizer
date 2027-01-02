@@ -7,6 +7,7 @@ import { mountBrowserOverlay } from "./web";
 import { startLiveEvents, reportPresented } from "./events";
 import { SettingsScreen, useSettingsBridge } from "./settings";
 import { archiveGit } from "../../shared/archive";
+import { archiveAfterConfirmation } from "../archive-check";
 import { previewCelebration } from "../../shared/celebration/celebration";
 
 export const CELEBRATION_SETTINGS_ID = "celebration";
@@ -32,11 +33,8 @@ export function contributeCelebration(client: PluginClientContext, { openWorkspa
     store,
     presentation,
     onOpenWorkspace: openWorkspace,
-    checkGit: (workspaceId) => client.rpc(archiveGit, { workspaceId }),
-    async onArchive(workspaceId) {
-      const result = await client.paseo.workspaces.archive(workspaceId);
-      if (result.error) throw new Error(result.error);
-    },
+    checkGit: (workspaceId) => client.rpc(archiveGit, { workspaceId, countFiles: true }),
+    onArchive: (workspaceId, confirmed) => archiveAfterConfirmation(client.paseo, workspaceId, confirmed),
     onPresented(id) {
       void reportPresented(client, store, id);
     },

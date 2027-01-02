@@ -20,12 +20,18 @@ it("imports only packages Paseo provides to plugins, plus Node's built-ins on th
   const files = [...sources(join(root, "client")), ...sources(join(root, "server")), ...sources(join(root, "shared")),
     join(root, "index.client.tsx"), join(root, "index.server.ts")];
   const offenders = files.flatMap((file) => {
-    const daemon = relative(root, file).startsWith("server") || file.endsWith("index.server.ts");
+    const path = relative(root, file);
+    const daemon = path.startsWith("server") || path === "index.server.ts";
+    const shared = path.startsWith("shared");
     // Import and export statements (possibly over several lines), bare imports and dynamic import() calls.
     const pattern = /^\s*(?:import|export)\b[^;"]*?\sfrom\s*"([^"]+)"|^\s*import\s*"([^"]+)"|\bimport\(\s*"([^"]+)"\s*\)/gm;
     const specifiers = [...readFileSync(file, "utf8").matchAll(pattern)].map((match) => match[1] ?? match[2] ?? match[3]);
-    return specifiers.filter((specifier) => !specifier.startsWith(".") && !(daemon && specifier.startsWith("node:"))
-      && !HOST_MODULES.some((pattern) => pattern.test(specifier))).map((specifier) => `${relative(root, file)}: ${specifier}`);
+    return specifiers.filter((specifier) => {
+      if (specifier.startsWith(".") || (daemon && specifier.startsWith("node:"))) return false;
+      // Paseo checks imports in the shared bundle before it strips type-only declarations.
+      if (shared && /^@getpaseo\/plugin\/(client|server)(\/|$)/.test(specifier)) return true;
+      return !HOST_MODULES.some((pattern) => pattern.test(specifier));
+    }).map((specifier) => `${path}: ${specifier}`);
   });
   expect(offenders).toEqual([]);
 });

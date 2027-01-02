@@ -18,7 +18,7 @@ const done = { indicator: "done", indicatorLabel: "Done", status: "done" };
 
 export function loadShowcase() {
   const items = placed([
-    workspace("apple-pay", "Add Apple Pay to checkout", { ...project("storefront"), ...running, branch: "feat/apple-pay",
+    workspace("apple-pay", "Add Apple Pay to checkout", { ...project("storefront"), ...running, branch: "feat/apple-pay", uncommittedFiles: 4,
       labels: ["checkout", "p1"], lastPromptAt: ago(3), statusEnteredAt: ago(3), createdAt: ago(240) }),
     workspace("cart-test", "Fix flaky cart totals test", { ...project("storefront"), ...needsInput, branch: "fix/cart-totals",
       labels: ["bug"], lastPromptAt: ago(18), statusEnteredAt: ago(9), createdAt: ago(400) }),
@@ -28,7 +28,7 @@ export function loadShowcase() {
       labels: ["payments"], lastPromptAt: ago(95), statusEnteredAt: ago(70), createdAt: ago(1500) }),
     workspace("dark-mode", "Dark mode for settings screens", { ...project("mobile-app"), ...done, branch: "feat/settings-dark-mode",
       labels: ["📱 iOS", "ui"], lastPromptAt: ago(160), statusEnteredAt: ago(130), createdAt: ago(2400) }),
-    workspace("offline-sync", "Offline sync prototype", { ...project("mobile-app"), ...running, branch: "spike/offline-sync",
+    workspace("offline-sync", "Offline sync prototype", { ...project("mobile-app"), ...running, branch: "spike/offline-sync", uncommittedFiles: 1,
       labels: ["📱 Android", "spike"], lastPromptAt: ago(1), statusEnteredAt: ago(1), createdAt: ago(60) }),
     workspace("edge-cache", "Spike: edge caching for product pages", { ...project("storefront"), ...done, hostId: "build-box", branch: "spike/edge-cache",
       labels: ["spike"], lastPromptAt: ago(600), statusEnteredAt: ago(560), createdAt: ago(3000) }),

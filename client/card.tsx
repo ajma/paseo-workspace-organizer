@@ -13,7 +13,7 @@ import { blend, raise } from "../shared/group-colors";
 import { CardHoverProvider, Tip, useCardHover, useCardHoverControls } from "./tooltip";
 import { useDragging } from "./drag";
 import { useCloseOnLeave, useDismiss } from "./dismiss";
-import type { CheckGit } from "../shared/archive";
+import type { ArchiveConfirmation, CheckGit } from "../shared/archive";
 import { useArchiveCheck } from "./archive-check";
 import { Glow, Pulse, Spin } from "./motion";
 import { font } from "./typography";
@@ -30,7 +30,8 @@ const LINE_INSET = 2;
 
 // What the hover buttons and ⋯ menu can do for a live workspace. The settings preview passes none.
 export type CardActions = {
-  setInspecting?: (open: boolean) => void; checkGit: CheckGit; onArchive: () => void; pinned: boolean; onTogglePin?: () => void;
+  setInspecting?: (open: boolean) => void; checkGit: CheckGit; onArchive: (confirmed: ArchiveConfirmation) => void;
+  pinned: boolean; onTogglePin?: () => void;
   onEdit?: () => void; onCopyPath?: () => void; onCopyBranch?: () => void;
 };
 
@@ -117,7 +118,7 @@ export function WorkspaceCardView({ theme, model, fields, labelLimit, titleLines
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => { if (dragging) setMenuOpen(false); }, [dragging]);
   const archive = useArchiveCheck({
-    checkGit: () => actions?.checkGit() ?? Promise.resolve(null), onArchive: () => actions?.onArchive(),
+    checkGit: () => actions?.checkGit() ?? Promise.resolve(null), onArchive: (confirmed) => actions?.onArchive(confirmed),
   });
   const review = archive.review;
   const inspecting = (hover.open || menuOpen) && !archive.active;

@@ -949,6 +949,20 @@ it("labels the clear chip \"Clear\" while chip text is shown, and leaves just it
   await waitFor(() => expect(screen.getByRole("button", { name: "Clear search" }).textContent).not.toContain("Clear"));
 });
 
+it("carries the dirty workspace confirmation through the row animation", async () => {
+  setWorkspaces([workspace("changes", "Unfinished work", { uncommittedFiles: 729 })]);
+  placeSidebar({ hostId: () => "local", subscribe: () => () => {}, localHosts: new Set(["local"]),
+    initialChoice: null, checkGit: async () => ({ branch: "topic", dirty: true, files: 729, ahead: 0, behind: 0 }),
+    add: () => () => {} });
+  show();
+  rowMenu("Unfinished work", "Archive…");
+  const confirm = await screen.findByRole("button", { name: "Archive anyway" });
+  expect(archiveCalls).toEqual([]);
+  fireEvent.click(confirm);
+  await waitFor(() => expect(archiveCalls).toEqual(["changes", "changes"]));
+  await waitFor(() => expect(screen.queryByText("Unfinished work")).toBeNull());
+});
+
 it("archives a workspace from its row once confirmed, and brings the row back if archiving fails", async () => {
   show();
   const archiveFrom = async (title: string) => {

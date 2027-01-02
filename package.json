@@ -24,7 +24,7 @@
     "preview": "vite --host 127.0.0.1"
   },
   "devDependencies": {
-    "@getpaseo/plugin": "0.21.0",
+    "@getpaseo/plugin": "0.22.3",
     "@tanstack/react-query": "^5.90.11",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^22.20.5",
@@ -38,7 +38,7 @@
     "typescript": "^5.9.3",
     "vite": "^8.3.8",
     "vitest": "^5.1.0",
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "license": "MIT",
   "repository": {
