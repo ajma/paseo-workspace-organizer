@@ -33,7 +33,7 @@ export function loadShowcase() {
     workspace("edge-cache", "Spike: edge caching for product pages", { ...project("storefront"), ...done, hostId: "build-box", branch: "spike/edge-cache",
       labels: ["spike"], lastPromptAt: ago(600), statusEnteredAt: ago(560), createdAt: ago(3000) }),
     workspace("search-rank", "Review: search ranking tweaks", { ...project("storefront"), ...done, branch: "feat/search-ranking",
-      labels: ["review"], lastPromptAt: ago(45), statusEnteredAt: ago(40), createdAt: ago(800) }),
+      labels: ["review"], pinnedAt: ago(30), lastPromptAt: ago(45), statusEnteredAt: ago(40), createdAt: ago(800) }),
     workspace("tokens", "Audit button design tokens", { ...project("design-system"), ...done, branch: null,
       lastPromptAt: ago(1440 * 2), statusEnteredAt: ago(1440 * 2), createdAt: ago(1440 * 3) }),
   ]);

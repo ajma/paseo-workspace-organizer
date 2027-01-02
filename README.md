@@ -19,7 +19,7 @@
 ---
 
 <p align="center">
-  <img src="assets/screenshots/sidebar.png" width="360" alt="The sidebar with nested groups, workspace rows showing agents, branches, PRs and CI status">
+  <img src="assets/screenshots/sidebar.png" width="360" alt="The sidebar with a pinned workspace above nested, colored groups, each row showing its agent, branch, PRs and CI status">
   &nbsp;
   <img src="assets/screenshots/group-by-pr.png" width="360" alt="The same workspaces grouped by PR status in the Simple view">
 </p>
@@ -30,6 +30,7 @@ When you run a dozen agents at once, a flat list of workspaces stops working. **
 
 ### 🗂️ Organize it your way
 - **Nested groups, as deep as you like.** Drag workspaces into groups, drag groups into groups, and drag to reorder.
+- **Pin what matters.** Pinned workspaces sit in their own section above every group, whatever the grouping, and go back to their group when you unpin them.
 - **Pick the group up front.** Paseo's **New workspace** screen gets a **Group** field beside Host and Isolation, so a new workspace lands where it belongs.
 - **Instant automatic grouping.** One click regroups everything by **Host**, **Project** or **PR status**, or shows one flat list with **None**, then back to your own groups.
 - **Color-code groups.** Pick red, orange, yellow, green, teal, blue, purple, pink or gray for a group, as a tint that works in light and dark themes, on its header alone or across everything in it.
@@ -42,7 +43,7 @@ When you run a dozen agents at once, a flat list of workspaces stops working. **
 <img src="assets/screenshots/details.png" width="680" alt="Resting on a row opens a details panel listing every field">
 
 - **Rich workspace rows** show agent and model, project, branch with git status, labels in their Paseo colors, linked PRs and issues with CI results, subagents, run timer and last activity.
-- **Simple, Full or Custom views.** Pick exactly which fields appear.
+- **Simple, Full or Custom views.** Pick exactly which fields appear with **View → Choose fields…**.
 - **Hover for the whole story.** Rest on a row for half a second and a details panel lists every field in full, with clickable links.
 - **Live status.** Running, waiting and failed rows carry a status-colored bar down their left edge; working rows glow softly and their bar pulses, CI checks spin while they run, and the open workspace is outlined. When it's scrolled out of view or inside a collapsed group, a small button at the bottom of the sidebar takes you back to it.
 
@@ -53,7 +54,7 @@ When you run a dozen agents at once, a flat list of workspaces stops working. **
 - **Search by anything**: name, branch, tag, notes, group, or a PR or issue number (`#385`, `owner/repo#42`), in the sidebar or in **⌘K**.
 - **Filters with live counts** for status, tags, host, project and PR state. Each option shows how many workspaces it would show.
 - **Two-level tags.** `team:backend` and `📲 S25` group under `team` and `📲`.
-- **Saved searches** come back with one click.
+- **Saved searches** come back with one click, and can be renamed or deleted right from the menu.
 
 ### ⚡ Move quickly
 
@@ -62,7 +63,7 @@ When you run a dozen agents at once, a flat list of workspaces stops working. **
 - **Back and Forward** through the workspaces you've opened, like a browser: buttons, **⌘← / ⌘→**, your mouse's side buttons, or **⌘[ / ⌘]**, which a setting takes over from Paseo's Previous and Next workspace.
 - **Check before archiving.** See whether the working tree is clean and how many commits are ahead. Confirm on the row or press **⌘⇧⌫** again.
 - **Links open where you work.** PRs and issues open as a Paseo browser tab in the workspace, or in your default browser if you prefer (a setting).
-- **Quick actions** in every row's ⋯ menu: edit notes, tags and links (a list with a remove button for each, issues before PRs), rename, copy path or branch, pin.
+- **Quick actions** in every row's ⋯ menu: pin, copy the path or branch, archive, or **Edit workspace** to change its name, group, notes, tags and links in one place.
 
 ### 🎉 Celebrate shipped work
 
@@ -110,7 +111,7 @@ See the [**user guide**](docs/guide.md) for exactly how each feature behaves.
    Or, from a clone of this repository: `paseo plugin install /path/to/paseo-workspace-organizer`.
 3. **Switch the sidebar.** In Paseo, choose **Settings → Sidebar → Sidebar view → Workspace organizer**.
 
-Then press **Group → New group** and start dragging workspaces in. Row fields, sticky headers and where links open live in **Settings → Plugins → Workspace organizer → Sidebar**, also reachable from the toolbar's **⋯ → Plugin settings…**. Celebrations have their own **Merge celebration** screen beside it; try one with **Preview merge celebration** in ⌘K.
+Then press the **New group** button (a folder with a plus) in the toolbar and start dragging workspaces in. Row fields, sticky headers and where links open live in **Settings → Plugins → Workspace organizer → Sidebar**, also reachable from the toolbar's **⋯ → Plugin settings…**. Celebrations have their own **Merge celebration** screen beside it; try one with **Preview merge celebration** in ⌘K.
 
 > **Coming from Merge celebration?** This plugin includes it. Remove the old one (`paseo plugin remove paseo-merge-celebration`), or every merge celebrates twice. Its settings don't carry over.
 
