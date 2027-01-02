@@ -621,6 +621,26 @@ it("drops a group inside another, or above it, but never inside itself", async (
   expect(JSON.stringify(getOrganization().groups)).toBe(before);
 });
 
+it("reorders pinned workspaces by dragging, and keeps them out of the groups", async () => {
+  show();
+  const pin = async (title: string) => {
+    fireEvent.pointerEnter(rowOf(title), { pointerType: "mouse" });
+    fireEvent.click(within(rowOf(title)).getByRole("button", { name: "Workspace actions" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Pin to top" }));
+    await waitFor(() => expect(within(rowOf(title)).getByLabelText("Pinned")).toBeTruthy());
+  };
+  await pin("Polish compact sidebar layout");
+  await pin("Explore next ideas");
+  const first = () => document.querySelector('[data-testid="workspace-row"]');
+  const other = first() === rowOf("Explore next ideas") ? "Polish compact sidebar layout" : "Explore next ideas";
+  const groups = JSON.stringify(getOrganization().workspaces);
+  await dragTo(rowOf(other), first() as HTMLElement, 0.2);
+  await waitFor(() => expect(first()).toBe(rowOf(other)));
+  await dragTo(rowOf(other), headerOf("Interface"));
+  expect(JSON.stringify(getOrganization().workspaces)).toBe(groups);
+  expect(first()).toBe(rowOf(other));
+});
+
 it("shows every workspace in one list with no group headers when grouping is None", async () => {
   show();
   fireEvent.click(screen.getByRole("button", { name: "Group by, currently Your groups" }));

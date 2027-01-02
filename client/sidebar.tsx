@@ -106,16 +106,17 @@ const WorkspaceRow = memo(function WorkspaceRow({ reference, theme, navigation, 
   const key = reference.key;
   const pinned = Boolean(workspace?.pinnedAt);
   const dnd = useDragDrop({
-    payload: (ownGroups || manual) && !busy ? { kind: "workspace", key, bucket, pinned } : null,
+    payload: ((ownGroups && !pinned) || manual) && !busy ? { kind: "workspace", key, bucket, pinned } : null,
     label: workspace?.title ?? workspace?.name ?? "Workspace",
     group: bucket,
     // Manual sort allows positioning before or after a row. Other sorts only move a workspace into a different group.
     decide: (payload, ratio) => {
       if (payload.kind !== "workspace" || payload.key === key || busy) return null;
+      // Pinned workspaces only reorder among themselves: they stay above the groups, whichever group they belong to.
+      if (payload.pinned !== pinned) return null;
       const sameGroup = payload.bucket === bucket;
       if (!ownGroups && !sameGroup) return null;
-      // Pinned workspaces stay above the rest, so there's no spot to drop one among the others, or another among them.
-      if (!manual || payload.pinned !== pinned) return sameGroup ? null : ownGroups ? "inside" : null;
+      if (!manual) return sameGroup ? null : ownGroups ? "inside" : null;
       return ratio < 0.5 ? "before" : "after";
     },
     onDrop: (payload, position) => {
@@ -386,7 +387,12 @@ function WorkspaceTree({ theme, navigation, active, layout, settings, runtime, c
     groupBy: (workspace: Snapshot) => facetKeys(factsFor(workspace, true), filters, facetOptions) };
   const orderBy = useMemo(() => compareWorkspaces(sort, value.workspaceOrder), [sort, value.workspaceOrder]);
   // Filter and sort once. Manual groups are laid out from the items in the single bucket.
-  const shownGroups = useWorkspaces({ where: shown, orderBy, groupBy: (workspace) => {
+  const ownGroups = groupBy === "groups";
+  // Pinned workspaces leave their group for a section above them all. A list without headers has no use for one: they
+  // simply sort first there.
+  const pinsApart = ownGroups ? value.groups.length > 0 : groupBy !== "none";
+  const shownBuckets = useWorkspaces({ where: shown, orderBy, groupBy: (workspace) => {
+    if (pinsApart && workspace.pinnedAt) return PINNED;
     if (groupBy === "host") return { key: workspace.hostId, title: hostLabels.get(workspace.hostId) ?? workspace.hostId };
     if (groupBy === "project") {
       const bucket = projectBucket(workspace);
@@ -395,9 +401,10 @@ function WorkspaceTree({ theme, navigation, active, layout, settings, runtime, c
     if (groupBy === "pr") return prBucket(prStatesFor(workspace));
     return "all";
   } });
-  const ownGroups = groupBy === "groups";
+  const pinnedRows = shownBuckets.find((bucket) => bucket.key === PINNED)?.items ?? noWorkspaces;
+  const shownGroups = shownBuckets.filter((bucket) => bucket.key !== PINNED);
   const groupRows = ownGroups ? shownGroups[0]?.items ?? noWorkspaces : noWorkspaces;
-  const hasRows = shownGroups.length > 0;
+  const hasRows = shownBuckets.length > 0;
   const fixedOrder = groupBy === "pr" ? prBuckets : null;
   const buckets = ownGroups ? [] : shownGroups.map((group) => ({ ...group,
     title: fixedOrder?.find((bucket) => bucket.key === group.key)?.title ?? group.title ?? group.key })).sort((a, b) => fixedOrder
@@ -446,7 +453,7 @@ function WorkspaceTree({ theme, navigation, active, layout, settings, runtime, c
   const onDropRow = useCallback<RowDrop>((...args) => latestRowDrop.current(...args), []);
   useLayoutEffect(() => {
     latestRowDrop.current = (key, bucket, groupId, payload, position) => {
-      const rows = ownGroups ? members(groupId ?? null) : shownGroups.find((group) => group.key === bucket)?.items ?? noWorkspaces;
+      const rows = ownGroups && bucket !== PINNED ? members(groupId ?? null) : shownBuckets.find((group) => group.key === bucket)?.items ?? noWorkspaces;
       const siblings = rows.map((ref) => ref.key);
       const rest = siblings.filter((item) => item !== payload.key);
       const before = position === "before" ? key : position === "after" ? rest[rest.indexOf(key) + 1] ?? null : null;
@@ -461,7 +468,7 @@ function WorkspaceTree({ theme, navigation, active, layout, settings, runtime, c
       group: id ?? "",
       decide: (payload, ratio) => {
         if (busy) return null;
-        if (payload.kind === "workspace") return "inside";
+        if (payload.kind === "workspace") return payload.pinned ? null : "inside";
         if (!group) return "inside";
         if (payload.id === group.id || descendants(value.groups, payload.id).has(group.id)) return null;
         return ratio < 0.3 ? "before" : ratio > 0.7 ? "after" : "inside";
@@ -529,6 +536,10 @@ function WorkspaceTree({ theme, navigation, active, layout, settings, runtime, c
     header: group.color ? groupTint(group.color, dark, "header") : undefined,
     body: group.color && groupColorFill === "group" ? groupTint(group.color, dark, "body") : undefined,
   });
+  const pinnedOpen = searching || !collapsed.includes(PINNED);
+  const pinnedHeader = (sticky: { top: number; background: string } | undefined) => <GroupHeader theme={theme} title="Pinned" count={pinnedRows.length}
+    open={pinnedOpen} animate={!searching} sticky={sticky} canCollapse={canCollapse && !searching} onToggle={() => toggleCollapsed(PINNED)} />;
+  const pinnedBody = () => <Collapsible open={pinnedOpen} animate={!searching}>{() => renderRows(pinnedRows, PINNED, undefined)}</Collapsible>;
   function renderBuckets() {
     if (groupBy === "none") return buckets.map((bucket) => <View key="all">{renderRows(bucket.items, bucket.key, undefined)}</View>);
     return buckets.map((bucket, position) => {
@@ -574,6 +585,10 @@ function WorkspaceTree({ theme, navigation, active, layout, settings, runtime, c
     });
   }
   function flatList(): ListItem[] {
+    return pinnedRows.length ? [{ key: "header:pinned", sticky: true, element: pinnedHeader(headerBackground) },
+      { key: "rows:pinned", sticky: false, element: <View style={{ marginBottom: 6 }}>{pinnedBody()}</View> }, ...flatSections()] : flatSections();
+  }
+  function flatSections(): ListItem[] {
     if (groupBy === "none") return buckets.map((bucket) => ({ key: "rows:all", sticky: false, element: renderRows(bucket.items, bucket.key, undefined) }));
     if (!ownGroups) return buckets.flatMap((bucket) => {
       const id = `${groupBy}:${bucket.key}`;
@@ -633,14 +648,15 @@ function WorkspaceTree({ theme, navigation, active, layout, settings, runtime, c
   const showsUngrouped = ownGroups && value.groups.length > 0 && ungrouped.length > 0;
   const ungroupedOpen = searching || !collapsed.includes(UNGROUPED);
   // Only the groups on screen, so hidden empty groups don't keep it saying Collapse all.
-  const groupIds = ownGroups ? [...value.groups.filter((group) => !filtering || countMembers(group.id) > 0).map((group) => group.id), ...(showsUngrouped ? [UNGROUPED] : [])]
+  const sectionIds = ownGroups ? [...value.groups.filter((group) => !filtering || countMembers(group.id) > 0).map((group) => group.id), ...(showsUngrouped ? [UNGROUPED] : [])]
     : groupBy === "none" ? [] : buckets.map((bucket) => `${groupBy}:${bucket.key}`);
+  const groupIds = pinnedRows.length ? [PINNED, ...sectionIds] : sectionIds;
   const anyOpen = groupIds.some((id) => !collapsed.includes(id));
   // The open workspace's sections, outermost first, for the Current workspace button to open when they're collapsed.
   const activeKey = active.workspace?.key ?? null;
-  const activeBucket = activeKey !== null ? shownGroups.find((bucket) => bucket.items.some((ref) => ref.key === activeKey)) : undefined;
+  const activeBucket = activeKey !== null ? shownBuckets.find((bucket) => bucket.items.some((ref) => ref.key === activeKey)) : undefined;
   const activeListed = Boolean(activeBucket);
-  const activeChain = !activeListed || searching ? [] : ownGroups
+  const activeChain = !activeListed || searching ? [] : activeBucket?.key === PINNED ? [PINNED] : ownGroups
     ? (() => { const chain = groupChain(value.groups, value.workspaces[activeKey!]?.groupId ?? null); return chain.length ? chain : showsUngrouped ? [UNGROUPED] : []; })()
     : groupBy === "none" || !activeBucket ? [] : [`${groupBy}:${activeBucket.key}`];
   const jumpToActive = useJumpToActive({ activeKey, listed: activeListed, hiddenBy: collapsedAround(activeChain, collapsed),
@@ -705,11 +721,13 @@ function WorkspaceTree({ theme, navigation, active, layout, settings, runtime, c
         </ScrollView>;
       }
       return <ScrollView ref={jumpToActive.listRef} {...jumpToActive.scrollProps} contentContainerStyle={contentStyle} keyboardShouldPersistTaps="handled">
+        {/* Above every group's layer, so a pinned row's menu is never covered. */}
+        {pinnedRows.length ? <View style={{ zIndex: value.groups.length + buckets.length + 2, marginBottom: 6 }}>{pinnedHeader(stickyAt(0))}{pinnedBody()}</View> : null}
         {ownGroups ? <>
           {renderGroups(null)}
           {/* Workspaces outside every group; while dragging it also takes workspaces and groups out of their groups. */}
           {/* Spaced like the groups above it. */}
-          {ungrouped.length || (dragging && value.groups.length) ? <View style={{ marginBottom: 6, ...dropHighlight("") }}>
+          {ungrouped.length || (dragging && !(dragging.kind === "workspace" && dragging.pinned) && value.groups.length) ? <View style={{ marginBottom: 6, ...dropHighlight("") }}>
             {value.groups.length ? <>
               <GroupHeader theme={theme} title="Ungrouped" count={ungrouped.length} open={ungroupedOpen} animate={!searching} sticky={stickyAt(0)}
                 canCollapse={canCollapse && !searching} onToggle={() => toggleCollapsed(UNGROUPED)} drag={headerDrag(null)} />
@@ -727,6 +745,8 @@ function WorkspaceTree({ theme, navigation, active, layout, settings, runtime, c
 
 // The Ungrouped section's id in the device's collapsed list; group ids never start with "__".
 const UNGROUPED = "__ungrouped";
+// Likewise the Pinned section's, which is also its rows' bucket.
+const PINNED = "__pinned";
 
 type DragSpec = { payload: DragPayload | null; decide?: (payload: DragPayload, ratio: number) => DropPosition | null;
   onDrop?: (payload: DragPayload, position: DropPosition) => void; group?: string };
