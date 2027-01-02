@@ -4,7 +4,6 @@ import { OrganizerSidebar } from "../client/sidebar";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { HINT_DELAY_MS } from "../client/hint";
-import { createProjectIconStore } from "../client/project-icons";
 import { agent, archiveCalls, changeOrganization, failArchives, failRenames, getDocument, getOrganization, makeIndex, reloadCalls, renameCalls, resetHost, setAgents, setDocument, setHostLabels, setWorkspaces, theme, workspace } from "../preview/host";
 import { placeSidebar } from "../client/sidebar-placement";
 import { emptyDetails, workspaceKey } from "../shared/organization";
@@ -486,20 +485,21 @@ it("changes workspace sorting from the pill row and remembers it on the device",
   expect(titles()).toEqual(["Open Zulu task, Running", "Open Alpha task, Running"]);
 });
 
-it("shows project icons from the installation's host in the project chooser, batching one request", async () => {
+it("uses each project's host for its row, group header and filter icon", () => {
   setWorkspaces([workspace("local", "Local work"), workspace("remote", "Remote work", { hostId: "remote" }),
-    workspace("notes", "Project notes", { projectId: "notes", projectDisplayName: "notes" })]);
-  const png = "iVBORw0KGgo=";
-  const rpc = vi.fn(async () => ({ icons: { notes: { data: png, mimeType: "image/png" }, paseo: null } }));
-  const icons = createProjectIconStore({ rpc } as never);
-  render(<OrganizerSidebar theme={theme} layout={{ compact: true, platform: "web" }} icons={icons}
-    active={{ workspace: null, agent: null }} navigation={{ openWorkspace: vi.fn(), openAgent: vi.fn(), openTerminal: vi.fn(), openProject: vi.fn() }} dismiss={vi.fn()} index={makeIndex()} />);
+    workspace("scratch", "Scratch", { projectId: null })]);
+  show();
+  expect(screen.queryAllByTestId("project-icon:local:paseo")).toHaveLength(1);
+  expect(screen.queryAllByTestId("project-icon:remote:paseo")).toHaveLength(1);
+  fireEvent.click(screen.getByRole("button", { name: "Group by, currently Your groups" }));
+  fireEvent.click(screen.getByRole("button", { name: "Group by Project" }));
+  expect(screen.getAllByTestId("project-icon:local:paseo")).toHaveLength(2);
+  expect(screen.getAllByTestId("project-icon:remote:paseo")).toHaveLength(2);
   openFilterTab("Project");
-  await waitFor(() => expect(document.querySelector(`img[src="data:image/png;base64,${png}"]`)).not.toBeNull());
-  expect(rpc).toHaveBeenCalledTimes(1);
-  // The remote host's projects are not readable from this installation.
-  expect((rpc.mock.calls[0] as unknown[])[1]).toEqual({ projectIds: expect.arrayContaining(["paseo", "notes"]) });
-  expect(((rpc.mock.calls[0] as unknown[])[1] as { projectIds: string[] }).projectIds).toHaveLength(2);
+  const option = (name: string) => within(screen.getByRole("checkbox", { name: "Filter project " + name }));
+  expect(option("paseo on This Mac").getByTestId("project-icon:local:paseo")).toBeTruthy();
+  expect(option("paseo on remote").getByTestId("project-icon:remote:paseo")).toBeTruthy();
+  expect(option("No project").queryByTestId(/^project-icon:/)).toBeNull();
 });
 
 it("opens one Filters dropdown with a tab per category and closes it with Done", () => {

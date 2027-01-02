@@ -40,7 +40,10 @@ export function loadShowcase() {
   setWorkspaces(items);
   setHostLabels({ local: "MacBook Pro", "build-box": "Build box" });
   // The Build box host's color, as Paseo's own host settings would store it.
-  localStorage.setItem("@paseo:daemon-registry", JSON.stringify([{ serverId: "build-box", appearance: { color: "orange", badgeDisplay: "name" } }]));
+  localStorage.setItem("@paseo:daemon-registry", JSON.stringify([
+    { serverId: "local", connections: [{ type: "direct", endpoint: "localhost:6767" }] },
+    { serverId: "build-box", appearance: { color: "orange", badgeDisplay: "name" } },
+  ]));
   setAgents([
     agent("a1", "apple-pay", { provider: "codex", model: "gpt-5.5", thinkingOptionId: "medium", status: "running", lastActivityAt: ago(1) }),
     agent("a1-sub1", "apple-pay", { parentAgentId: "a1", status: "running" }), agent("a1-sub2", "apple-pay", { parentAgentId: "a1", status: "idle" }),

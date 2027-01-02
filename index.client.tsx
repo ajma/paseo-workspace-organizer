@@ -4,7 +4,6 @@ import { ExternalLink } from "@getpaseo/plugin/client/ui";
 import { Text, View } from "react-native";
 import { OrganizerSidebar } from "./client/sidebar";
 import { createWorkspaceIndex } from "./client/workspace-index";
-import { createProjectIconStore } from "./client/project-icons";
 import { logoSvg } from "./client/logo";
 import { NewWorkspaceGroupPicker } from "./client/new-workspace-group";
 import { createLabelColorStore } from "./client/label-colors";
@@ -44,7 +43,6 @@ function OpenLinkInBrowser({ navigation, params, theme }: PluginScreenProps) {
 
 export default function contribute(client: PluginClientContext) {
   const index = createWorkspaceIndex(client);
-  const icons = createProjectIconStore(client);
   const labelColors = createLabelColorStore(client);
   const remoteWorkspaces = createRemoteWorkspaces();
   // A Group dropdown on the New workspace screen; the sidebar files the new workspace into the group picked there.
@@ -58,12 +56,12 @@ export default function contribute(client: PluginClientContext) {
     localHosts: readLocalHostIds(), initialChoice: readStoredSidebarHost(), add: () => client.addSidebarView({
     id: "organized-workspaces", title: "Workspace organizer",
     description: "Nested custom groups with multiline notes, tags, PRs and issues",
-    Component: (props) => <OrganizerSidebar {...props} index={index} icons={icons} labelColors={labelColors} remoteWorkspaces={remoteWorkspaces}
+    Component: (props) => <OrganizerSidebar {...props} index={index} labelColors={labelColors} remoteWorkspaces={remoteWorkspaces}
       openCardSettings={() => client.openSettings("cards")}
       resolveLinks={(input) => client.rpc(resolveLinkNumbers, input)}
       openInBrowser={(url, workspace) => client.openScreen({ screenId: "open-link", params: { url, workspaceId: workspace.id, serverId: workspace.hostId } })} />,
   }) });
   const removeCelebration = contributeCelebration(client, {
     openWorkspace: (workspaceId) => client.openScreen({ screenId: "jump", params: { workspaceId } }) });
-  return () => { removeCelebration(); index.dispose(); icons.dispose(); labelColors.dispose(); remoteWorkspaces.dispose(); disposeProviderCatalogs(); void removeSidebar(); void removeScreen(); void removeLinkScreen(); void removeSettings(); void removeNewWorkspaceItem(); };
+  return () => { removeCelebration(); index.dispose(); labelColors.dispose(); remoteWorkspaces.dispose(); disposeProviderCatalogs(); void removeSidebar(); void removeScreen(); void removeLinkScreen(); void removeSettings(); void removeNewWorkspaceItem(); };
 }
