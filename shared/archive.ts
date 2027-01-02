@@ -16,10 +16,11 @@ export type CheckGit = () => Promise<ArchiveGit | null>;
 
 export function archiveNotice(git: ArchiveGit | null) {
   if (!git) return { text: "Git status unavailable", warning: true };
-  const parts = [git.dirty ? "Uncommitted changes" : "Working tree clean"];
+  const parts = [git.dirty ? "uncommitted changes" : "working tree clean"];
   if (git.ahead) parts.push(`${git.ahead} commit${git.ahead === 1 ? "" : "s"} ahead`);
-  if (git.branch === null) parts.push("Detached HEAD");
-  else if (git.ahead === null) parts.push("Upstream unknown");
-  return { text: (git.snapshot ? "Last reported · " : "") + parts.join(" · "),
+  if (git.branch === null) parts.push("detached HEAD");
+  else if (git.ahead === null) parts.push("upstream unknown");
+  const text = parts.join(", ");
+  return { text: git.snapshot ? `Last reported: ${text}` : text[0].toUpperCase() + text.slice(1),
     warning: Boolean(git.snapshot || git.dirty || git.ahead !== 0 || git.branch === null) };
 }

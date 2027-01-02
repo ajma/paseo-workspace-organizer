@@ -46,7 +46,7 @@ it("opens one details panel with every detail after resting on a field, keeps it
   expect(screen.getByRole("tooltip", { name: "Workspace details" }).style.position).toBe("fixed");
   const details = screen.getByLabelText("Workspace details").textContent!;
   // Every field, one per line in the row's icons and colors, with full text.
-  for (const text of ["Port the status ring to React Native", "Running since", "better-paseo › tasks-board · ~/code/better-paseo", "GPT-5.5 Codex (gpt-5.5)", "Medium",
+  for (const text of ["Port the status ring to React Native", "Running since", "better-paseo › tasks-board", "~/code/better-paseo", "GPT-5.5 Codex (gpt-5.5)", "Medium",
     "agent running", "feat/tasks-board", "uncommitted changes", "↑3", "~/code/better-paseo/.worktrees/tasks-board", "example/better-paseo#42 Open", "passed", "approved",
     "2 running, 1 done", "started", "Last active", "frontend", "p1", "board", "Match the desktop ring, then hand off to review."]) expect(details).toContain(text);
   const panel = screen.getByRole("tooltip", { name: "Workspace details" });

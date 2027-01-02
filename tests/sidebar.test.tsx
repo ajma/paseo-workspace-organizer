@@ -108,10 +108,10 @@ it("creates a custom subgroup", async () => {
 });
 it("moves a workspace to a custom group and saves multiline notes, tags and multiple links", async () => {
   show();
-  rowMenu("Explore next ideas", "Edit details");
+  rowMenu("Explore next ideas", "Edit workspace");
   fireEvent.click(screen.getByRole("radio", { name: "In progress / Interface" }));
-  fireEvent.change(screen.getByRole("textbox", { name: "Subtitle" }), { target: { value: "First line\nSecond line" } });
-  fireEvent.change(screen.getByRole("textbox", { name: "Tags (comma separated)" }), { target: { value: "alpha, beta" } });
+  fireEvent.change(screen.getByRole("textbox", { name: "Notes" }), { target: { value: "First line\nSecond line" } });
+  fireEvent.change(screen.getByRole("textbox", { name: "Tags" }), { target: { value: "alpha, beta" } });
   // Several links can be added at once, separated by spaces.
   fireEvent.change(screen.getByRole("textbox", { name: "Add GitHub link" }), { target: { value: "https://github.com/o/r/pull/1 https://github.com/o/r/pull/2" } });
   fireEvent.click(screen.getByRole("button", { name: "Add link" }));
@@ -123,33 +123,55 @@ it("moves a workspace to a custom group and saves multiline notes, tags and mult
   await waitFor(() => expect(getOrganization().workspaces[workspaceKey("local", "notes")]).toMatchObject({ groupId: "interface", subtitle: "First line\nSecond line", tags: ["alpha", "beta"], links: expect.any(Array) }));
   expect(getOrganization().workspaces[workspaceKey("local", "notes")].links).toHaveLength(3);
 });
-it("renames a workspace from its menu, and an empty name goes back to Paseo's", async () => {
+it("renames a workspace in its editor, and an empty name goes back to Paseo's", async () => {
   setWorkspaces([workspace("notes", "Explore next ideas", { name: "notes-default", projectId: "notes", projectDisplayName: "notes", branch: null })]);
   show();
-  rowMenu("Explore next ideas", "Rename…");
-  const field = () => screen.getByRole("textbox", { name: "Workspace name" }) as HTMLInputElement;
+  rowMenu("Explore next ideas", "Edit workspace");
+  const field = () => screen.getByRole("textbox", { name: "Name" }) as HTMLInputElement;
   expect(field().value).toBe("Explore next ideas");
-  expect(screen.getByText(/notes-default/)).toBeTruthy();
+  expect(field().placeholder).toBe("notes-default");
   fireEvent.change(field(), { target: { value: "  Brainstorm  " } });
-  fireEvent.click(screen.getByRole("button", { name: "Save name" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save workspace" }));
   await waitFor(() => expect(screen.getByRole("button", { name: /^Open Brainstorm/ })).toBeTruthy());
   expect(renameCalls).toEqual([{ id: "notes", title: "Brainstorm" }]);
-  expect(screen.queryByRole("textbox", { name: "Workspace name" })).toBeNull();
-  rowMenu("Brainstorm", "Rename…");
+  expect(screen.queryByRole("textbox", { name: "Name" })).toBeNull();
+  rowMenu("Brainstorm", "Edit workspace");
   fireEvent.change(field(), { target: { value: "" } });
-  fireEvent.click(screen.getByRole("button", { name: "Save name" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save workspace" }));
   await waitFor(() => expect(screen.getByRole("button", { name: /^Open notes-default/ })).toBeTruthy());
   expect(renameCalls.at(-1)).toEqual({ id: "notes", title: null });
 });
 
-it("keeps the rename open with the reason when renaming fails", async () => {
+it("saves a new name and other details together, and renames once when the details have to be saved again", async () => {
+  show();
+  rowMenu("Explore next ideas", "Edit workspace");
+  fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Brainstorm" } });
+  fireEvent.change(screen.getByRole("textbox", { name: "Notes" }), { target: { value: "Keep this draft" } });
+  act(() => changeOrganization((values) => ({ ...values, groups: [...values.groups, { id: "new", name: "From another client", parentId: null }] })));
+  fireEvent.click(screen.getByRole("button", { name: "Save workspace" }));
+  await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Settings changed elsewhere"));
+  await waitFor(() => expect((screen.getByRole("button", { name: "Save workspace" }) as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(screen.getByRole("button", { name: "Save workspace" }));
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+  expect(renameCalls).toEqual([{ id: "notes", title: "Brainstorm" }]);
+  fireEvent.click(screen.getByRole("button", { name: "Close and reload latest changes" }));
+  await waitFor(() => expect(screen.queryByRole("textbox", { name: "Name" })).toBeNull());
+  rowMenu("Brainstorm", "Edit workspace");
+  fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Ideas" } });
+  fireEvent.change(screen.getByRole("textbox", { name: "Notes" }), { target: { value: "Saved with it" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save workspace" }));
+  await waitFor(() => expect(getOrganization().workspaces[workspaceKey("local", "notes")].subtitle).toBe("Saved with it"));
+  expect(renameCalls.at(-1)).toEqual({ id: "notes", title: "Ideas" });
+});
+
+it("keeps the editor open with the reason when renaming fails", async () => {
   failRenames("Host is offline");
   show();
-  rowMenu("Explore next ideas", "Rename…");
-  fireEvent.change(screen.getByRole("textbox", { name: "Workspace name" }), { target: { value: "Brainstorm" } });
-  fireEvent.click(screen.getByRole("button", { name: "Save name" }));
+  rowMenu("Explore next ideas", "Edit workspace");
+  fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Brainstorm" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save workspace" }));
   await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Host is offline"));
-  expect((screen.getByRole("textbox", { name: "Workspace name" }) as HTMLInputElement).value).toBe("Brainstorm");
+  expect((screen.getByRole("textbox", { name: "Name" }) as HTMLInputElement).value).toBe("Brainstorm");
   expect(screen.getByRole("button", { name: /^Open Explore next ideas/ })).toBeTruthy();
 });
 
@@ -218,7 +240,7 @@ it("looks a bare PR or issue number up in the workspace's repository when saving
     : { links: [{ repository: "getpaseo/paseo", number: 42, kind: "pr" as const, url: "https://github.com/getpaseo/paseo/pull/42" }], errors: [] });
   render(<OrganizerSidebar theme={theme} layout={{ compact: true, platform: "web" }} active={{ workspace: null, agent: null }}
     navigation={{ openWorkspace: vi.fn(), openAgent: vi.fn(), openTerminal: vi.fn(), openProject: vi.fn() }} dismiss={vi.fn()} index={makeIndex()} resolveLinks={resolveLinks} />);
-  rowMenu("Explore next ideas", "Edit details");
+  rowMenu("Explore next ideas", "Edit workspace");
   const add = () => screen.getByRole("textbox", { name: "Add GitHub link" }) as HTMLInputElement;
   fireEvent.change(add(), { target: { value: "#77" } });
   fireEvent.click(screen.getByRole("button", { name: "Add link" }));
@@ -237,7 +259,7 @@ it("lists a workspace's links with a remove button each, and shows ones found au
     { repository: "getpaseo/paseo", number: 500, kind: "pr", url: "https://github.com/getpaseo/paseo/pull/500" }] }] });
   render(<OrganizerSidebar theme={theme} layout={{ compact: true, platform: "web" }} active={{ workspace: null, agent: null }}
     navigation={{ openWorkspace: vi.fn(), openAgent: vi.fn(), openTerminal: vi.fn(), openProject: vi.fn() }} dismiss={vi.fn()} index={index} />);
-  rowMenu("Restructure workspace navigation", "Edit details");
+  rowMenu("Restructure workspace navigation", "Edit workspace");
   const list = screen.getByLabelText("Linked PRs and issues");
   expect(within(list).getAllByRole("button", { name: /^Remove / }).map((button) => button.getAttribute("aria-label"))).toEqual([
     "Remove issue getpaseo/paseo#385", "Remove PR getpaseo/paseo#412", "Remove PR getpaseo/paseo#427"]);
@@ -273,12 +295,12 @@ it("reloads the organization when the index reports a newer revision, as after a
 
 it("keeps an unsaved draft when another client changes the organization", async () => {
   show();
-  rowMenu("Explore next ideas", "Edit details");
-  fireEvent.change(screen.getByRole("textbox", { name: "Subtitle" }), { target: { value: "Keep this draft" } });
+  rowMenu("Explore next ideas", "Edit workspace");
+  fireEvent.change(screen.getByRole("textbox", { name: "Notes" }), { target: { value: "Keep this draft" } });
   act(() => changeOrganization((values) => ({ ...values, groups: [...values.groups, { id: "new", name: "From another client", parentId: null }] })));
   fireEvent.click(screen.getByRole("button", { name: "Save workspace" }));
   await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Settings changed elsewhere"));
-  expect((screen.getByRole("textbox", { name: "Subtitle" }) as HTMLTextAreaElement).value).toBe("Keep this draft");
+  expect((screen.getByRole("textbox", { name: "Notes" }) as HTMLTextAreaElement).value).toBe("Keep this draft");
   expect(getOrganization().groups.some((group: any) => group.id === "new")).toBe(true);
 });
 
@@ -286,8 +308,8 @@ it("filters by status, keeping collapsed groups collapsed and still collapsible"
   show();
   openFilterTab("Status");
   fireEvent.click(screen.getByRole("checkbox", { name: "Filter status Running" }));
-  expect(screen.getByRole("tab", { name: "Status, 1 selected" }).textContent).toBe("Status · 1");
-  expect(screen.getByRole("button", { name: "Filters, 1 selected" }).textContent).toContain("Filters · 1");
+  expect(screen.getByRole("tab", { name: "Status, 1 selected" }).textContent).toBe("Status (1)");
+  expect(screen.getByRole("button", { name: "Filters, 1 selected" }).textContent).toContain("Filters (1)");
   expect(screen.getByText("Restructure workspace navigation")).toBeTruthy();
   expect(screen.queryByText("Search by GitHub references")).toBeNull();
   // Unlike search text, a filter leaves collapsing to the user: groups collapse and expand, and Collapse all works.
@@ -415,14 +437,16 @@ it("updates, renames and deletes a saved search while retaining unrelated organi
   openSaved();
   fireEvent.click(screen.getByRole("button", { name: "Update saved search" }));
   await waitFor(() => expect(getOrganization().savedSearches[0].query).toBe("#385"));
-  fireEvent.click(screen.getByRole("button", { name: "Manage saved search" }));
+  fireEvent.click(screen.getByRole("button", { name: "Rename or delete Reviews" }));
   fireEvent.change(screen.getByRole("textbox", { name: "Search name" }), { target: { value: "Ready for review" } });
   fireEvent.click(screen.getByRole("button", { name: "Save named search" }));
   await waitFor(() => expect(getOrganization().savedSearches[0].name).toBe("Ready for review"));
   await waitFor(() => expect(screen.queryByRole("textbox", { name: "Search name" })).toBeNull());
   openSaved();
-  fireEvent.click(screen.getByRole("button", { name: "Manage saved search" }));
+  fireEvent.click(screen.getByRole("button", { name: "Rename or delete Ready for review" }));
   fireEvent.click(screen.getByRole("button", { name: "Delete saved search" }));
+  expect(getOrganization().savedSearches).toHaveLength(1);
+  fireEvent.click(screen.getByRole("button", { name: "Confirm delete search" }));
   await waitFor(() => expect(getOrganization().savedSearches).toEqual([]));
   expect(getOrganization().groups).toHaveLength(3);
   expect(getOrganization().workspaces[workspaceKey("local", "sidebar")].subtitle).toContain("Custom groups");
@@ -527,7 +551,7 @@ it("opens a workspace by pressing its card, but its menu does not", () => {
   fireEvent.click(screen.getByText(/Custom groups and a calmer workspace list/));
   expect(openWorkspace).toHaveBeenCalledTimes(1);
   expect(openWorkspace.mock.calls[0][0].id).toBe("sidebar");
-  rowMenu("Restructure workspace navigation", "Edit details");
+  rowMenu("Restructure workspace navigation", "Edit workspace");
   expect(openWorkspace).toHaveBeenCalledTimes(1);
   expect(screen.getByRole("textbox", { name: /subtitle|notes/i })).toBeTruthy();
 });
@@ -634,9 +658,8 @@ it("groups by host, project or PR status from Group by, remembered on the device
   expect(screen.getByRole("button", { name: "Group by, currently Host" })).toBeTruthy();
 });
 
-it("creates a group from the Group by menu", async () => {
+it("creates a group from the toolbar", async () => {
   show();
-  fireEvent.click(screen.getByRole("button", { name: "Group by, currently Your groups" }));
   fireEvent.click(screen.getByRole("button", { name: "New group" }));
   fireEvent.change(screen.getByRole("textbox", { name: "Group name" }), { target: { value: "Someday" } });
   fireEvent.click(screen.getByRole("button", { name: "Save group" }));
@@ -653,8 +676,8 @@ it("opens the group and workspace editors as a popover over the list, so they sh
   expect(popover.parentElement!.contains(screen.getByText("Explore next ideas"))).toBe(false);
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   expect(screen.queryByRole("textbox", { name: "Group name" })).toBeNull();
-  rowMenu("Explore next ideas", "Edit details");
-  const details = screen.getByLabelText("Organize Explore next ideas", { selector: "div:not([role])" });
+  rowMenu("Explore next ideas", "Edit workspace");
+  const details = screen.getByLabelText("Edit workspace", { selector: "div:not([role])" });
   expect(details.style.position).toBe("absolute");
   expect(details.parentElement!.contains(screen.getByText("Polish compact sidebar layout"))).toBe(false);
 });
@@ -662,8 +685,8 @@ it("opens the group and workspace editors as a popover over the list, so they sh
 it("marks the open workspace", () => {
   render(<OrganizerSidebar theme={theme} layout={{ compact: true, platform: "web" }} active={{ workspace: { kind: "workspace", hostId: "local", id: "notes", key: workspaceKey("local", "notes") } as any, agent: null }}
     navigation={{ openWorkspace: vi.fn(), openAgent: vi.fn(), openTerminal: vi.fn(), openProject: vi.fn() }} dismiss={vi.fn()} index={makeIndex()} />);
-  expect(screen.getAllByTestId("active-marker")).toHaveLength(1);
-  expect(rowOf("Explore next ideas").querySelector('[data-testid="active-marker"]')).toBeTruthy();
+  expect(screen.getAllByTestId("active-outline")).toHaveLength(1);
+  expect(rowOf("Explore next ideas").querySelector('[data-testid="active-outline"]')).toBeTruthy();
 });
 
 it("opens Group by and Sort by as dropdowns like Filters, checking the current choice", async () => {
@@ -796,7 +819,6 @@ it("labels every toolbar chip with text: Search, Filters, Saved, View, Group and
   expect(screen.queryByRole("button", { name: "Save search" })).toBeNull();
   openSaved();
   expect(screen.getByLabelText("Saved searches", { selector: "div:not([role])" }).style.position).toBe("absolute");
-  expect(screen.getByText("No saved searches yet.")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Save search" })).toBeTruthy();
 });
 
@@ -1188,7 +1210,7 @@ it("checks the active branch directly, follows changes without host events and s
     expect(branch()).toBe("first↑1↓2");
     expect(screen.getByLabelText("Uncommitted changes")).toBeTruthy();
     await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
-    expect(branch()).toBe("second↑0↓0");
+    expect(branch()).toBe("second");
     expect(screen.queryByLabelText("Uncommitted changes")).toBeNull();
     fireEvent.pointerEnter(rowOf("Other"), { pointerType: "mouse" });
     await act(async () => { await vi.advanceTimersByTimeAsync(600); });

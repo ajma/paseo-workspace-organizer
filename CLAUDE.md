@@ -41,6 +41,8 @@ Done means all three pass, and you have observed the behaviour in the preview, n
 
 - **Stacking:** every `View` gets `z-index: 0`, so every `View` starts a stacking context. Layer overlapping parts explicitly. In a row, the title line sits above the lines below, and hover buttons sit above the title. Give a wrapper that must not trap its children's layers `zIndex: "auto"`, as `Leaving` in `client/motion.tsx` does.
 - **Hover:** a child taking hover ends its parent's hover. Rows track pointer presence through `useCardHoverControls().touch()` from every child that can take hover, including buttons and menu items. Disabled `Pressable`s get no hover events.
+- **Touch:** phones and touch browsers never hover, so anything revealed by hover must always show when `canHover()` is false. Menus there open in the flow rather than floating, because Android ignores touches outside a parent's bounds.
+- **Dismissing:** every menu, dropdown and editor closes through `useDismiss` (`client/dismiss.ts`); spread its result on the trigger as well as the panel.
 - **Layout:** `measureInWindow` reports asynchronously, and jsdom never lays out. So keep layout decisions as pure functions in `shared/` (like `firstLineCount`) and test them there.
 - **Animations:** React Native Web's `Animated` calls Metro's `global` when an animation stops; `client/motion.tsx` defines it. Every animation goes through `useReduceMotion`. In jsdom that reports reduced motion, so animations finish instantly in tests. Verify motion in the preview.
 - **Web-only styles:** `position: "sticky"`, `width: "max-content"` and `outline*` pass through to CSS; cast the style object.

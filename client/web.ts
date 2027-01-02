@@ -183,6 +183,13 @@ type DocumentLike = { createElement(tag: string): Node; createElementNS(namespac
 const SVG = "http://www.w3.org/2000/svg";
 const SYSTEM_FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
 
+// Whether the pointer can rest on things. Phones and tablets can't, so what a hover reveals elsewhere always shows there.
+export function canHover(): boolean {
+  if (Platform.OS !== "web") return false;
+  const view = Reflect.get(globalThis, "window") as { matchMedia?: (query: string) => { matches: boolean } } | undefined;
+  return !view?.matchMedia?.("(hover: none)")?.matches;
+}
+
 export function canFloat(): boolean {
   return Platform.OS === "web" && Boolean(Reflect.get(globalThis, "document"));
 }

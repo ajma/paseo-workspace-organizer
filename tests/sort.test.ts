@@ -18,4 +18,9 @@ it("sorts by name", () => expect(order("name")).toEqual(["Alpha", "Bravo", "Char
 it("sorts by most recent activity, workspaces without times last", () =>
   expect(order("activity")).toEqual(["Alpha", "Bravo", "Delta", "Charlie"]));
 it("sorts by newest creation time", () => expect(order("created")).toEqual(["Delta", "Alpha", "Bravo", "Charlie"]));
+it("keeps pinned workspaces first in every order", () => {
+  const pinned = items.map((item) => item.title === "Charlie" ? { ...item, pinnedAt: "2026-11-18T00:00:00Z" } : item);
+  for (const mode of ["manual", "activity", "name", "created"] as const)
+    expect([...pinned].sort(compareWorkspaces(mode, ["d", "a"]))[0].title).toBe("Charlie");
+});
 it("keeps the saved manual order, then name", () => expect(order("manual", ["d", "a"])).toEqual(["Delta", "Bravo", "Alpha", "Charlie"]));

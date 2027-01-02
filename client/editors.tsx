@@ -1,14 +1,15 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { getPaseoClient, type WorkspaceRef } from "@getpaseo/plugin/client";
 import { Pressable, Text, View } from "react-native";
 import { descendants, dissolveGroup, emptyDetails, mergeLinks, orderLinks, type GithubLink, type Group, type Organization } from "../shared/organization";
 import { parseLinkInput } from "../shared/link-resolve";
-import { Button, Choices, EditorFrame, ErrorText, Field, type Theme } from "./controls";
+import { Button, Choices, ConfirmRemoval, EditorFrame, ErrorText, Field, type Theme } from "./controls";
 import { font } from "./typography";
 import { groupColorHex, groupColorNames, type GroupColor } from "../shared/group-colors";
 import { linkLook, type GithubState } from "./card-fields";
 import { pascal } from "./lucide";
+import { canHover } from "./web";
 import type { GithubStatus } from "../shared/github-status";
 
 export type Save = (value: Organization, revision: string) => Promise<boolean>;
@@ -22,6 +23,8 @@ export function groupPath(groups: readonly Group[], id: string): string {
   return parts.join(" / ");
 }
 
+export const removeGroupMessage = (name: string) => `Remove “${name}”? Its workspaces and subgroups stay in the sidebar.`;
+
 export function GroupEditor({ theme, value, revision, group, parentId, save, close, saving, saveError }: {
   theme: Theme; value: Organization; revision: string; group?: Group; parentId: string | null;
   save: Save; close: () => void; saving: boolean; saveError: string | null;
@@ -31,6 +34,8 @@ export function GroupEditor({ theme, value, revision, group, parentId, save, clo
   const [name, setName] = useState(group?.name ?? "");
   const [parent, setParent] = useState(group?.parentId ?? parentId);
   const [color, setColor] = useState<GroupColor | null>(group?.color ?? null);
+  const [removing, setRemoving] = useState(false);
+  const changed = saving || name !== (group?.name ?? "") || parent !== (group?.parentId ?? parentId) || color !== (group?.color ?? null);
   const excluded = group ? descendants(base.value.groups, group.id) : new Set<string>();
   const [error, setError] = useState<string | null>(null);
   async function submit() {
@@ -40,20 +45,20 @@ export function GroupEditor({ theme, value, revision, group, parentId, save, clo
     const groups = group ? base.value.groups.map((item) => item.id === id ? next : item) : [...base.value.groups, next];
     if (await save({ ...base.value, groups }, base.revision)) close();
   }
-  return <EditorFrame theme={theme} title={group ? "Edit group" : "New group"}>
+  return <EditorFrame theme={theme} title={group ? "Edit group" : "New group"} changed={changed} close={close}>
     <Field theme={theme} label="Group name" value={name} onChangeText={setName} />
     <Choices theme={theme} label="Parent group" value={parent} onSelect={setParent}
       options={[{ id: null, name: "Top level" }, ...base.value.groups.filter((item) => !excluded.has(item.id)).map((item) => ({ id: item.id, name: groupPath(base.value.groups, item.id) }))]} />
     <ColorChoices theme={theme} value={color} onSelect={setColor} />
-    {group ? <Text style={{ color: theme.colors.foregroundMuted, fontSize: font.sm }}>Removing this group moves its contents to its parent.</Text> : null}
     <ErrorText theme={theme} message={error ?? saveError} />
-    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+    {group && removing ? <ConfirmRemoval theme={theme} message={removeGroupMessage(group.name)} action="Remove group" disabled={saving}
+      onCancel={() => setRemoving(false)} onConfirm={() => {
+        void save(dissolveGroup(base.value, group.id), base.revision).then((saved) => { if (saved) close(); });
+      }} /> : <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
       <Button theme={theme} label={saving ? "Saving…" : "Save group"} primary disabled={saving} onPress={() => void submit()} />
       <Button theme={theme} label="Cancel" disabled={saving} onPress={close} />
-      {group ? <Button theme={theme} label="Remove group" disabled={saving} onPress={() => {
-        void save(dissolveGroup(base.value, group.id), base.revision).then((saved) => { if (saved) close(); });
-      }} /> : null}
-    </View>
+      {group ? <Button theme={theme} label="Remove group" disabled={saving} onPress={() => setRemoving(true)} /> : null}
+    </View>}
     {saveError ? <Button theme={theme} label="Close and reload latest changes" disabled={saving} onPress={close} /> : null}
   </EditorFrame>;
 }
@@ -95,8 +100,10 @@ function LinkName({ link, theme, state }: { link: GithubLink; theme: Theme; stat
   </View>;
 }
 
-export function WorkspaceEditor({ theme, title, workspaceKey, value, revision, save, close, saving, saveError, resolveNumbers, detected = [], statuses = {} }: {
-  theme: Theme; title: string; workspaceKey: string; value: Organization; revision: string;
+// Everything about a workspace that can be edited. Its name is saved by Paseo on the workspace's own host; the rest is
+// the organizer's.
+export function WorkspaceEditor({ theme, reference, title, defaultName, value, revision, save, close, saving, saveError, resolveNumbers, detected = [], statuses = {} }: {
+  theme: Theme; reference: WorkspaceRef; title: string; defaultName: string; value: Organization; revision: string;
   save: Save; close: () => void; saving: boolean; saveError: string | null; resolveNumbers?: ResolveNumbers;
   // What GitHub reports for each link, by URL, for its icon.
   statuses?: Readonly<Record<string, GithubStatus>>;
@@ -104,7 +111,12 @@ export function WorkspaceEditor({ theme, title, workspaceKey, value, revision, s
   detected?: readonly GithubLink[];
 }) {
   const [base] = useState({ value, revision });
+  const workspaceKey = reference.key;
   const original = base.value.workspaces[workspaceKey] ?? emptyDetails();
+  const [name, setName] = useState(title);
+  // The name already saved, so trying again after the other details fail to save doesn't rename twice.
+  const savedName = useRef(title);
+  const [renaming, setRenaming] = useState(false);
   const [groupId, setGroupId] = useState(original.groupId);
   const [subtitle, setSubtitle] = useState(original.subtitle);
   const [tags, setTags] = useState(original.tags.join(", "));
@@ -112,6 +124,9 @@ export function WorkspaceEditor({ theme, title, workspaceKey, value, revision, s
   const [adding, setAdding] = useState("");
   const [looking, setLooking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const busy = saving || renaming || looking;
+  const changed = busy || name !== title || groupId !== original.groupId || subtitle !== original.subtitle || tags !== original.tags.join(", ")
+    || links !== original.links || Boolean(adding.trim());
   const saved = new Set(links.map((link) => link.url.toLowerCase()));
   const automatic = detected.filter((link) => !saved.has(link.url.toLowerCase()));
   // Adds what's typed in the box (URLs or bare numbers, several at once) to the list; null when something in it
@@ -136,18 +151,36 @@ export function WorkspaceEditor({ theme, title, workspaceKey, value, revision, s
     } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); return null; }
   }
   async function submit() {
+    if (busy) return;
     setError(null);
     // Text left in the box is added rather than lost.
     const next = await addTyped(links);
     if (!next) return;
     const details = { groupId, subtitle, tags: [...new Set(tags.split(",").map((tag) => tag.trim()).filter(Boolean))], links: next };
+    const nextName = name.trim();
+    if (nextName !== savedName.current) {
+      setRenaming(true);
+      try {
+        // An empty name goes back to Paseo's default one.
+        await getPaseoClient(reference.hostId).workspaces.ref(reference.id).setTitle(nextName || null);
+        savedName.current = nextName;
+      } catch (failure) {
+        setError(`Couldn't rename the workspace: ${failure instanceof Error ? failure.message : String(failure)}`);
+        return;
+      } finally { setRenaming(false); }
+    }
+    // A change to the name alone leaves the organizer's settings untouched.
+    if (JSON.stringify(details) === JSON.stringify({ groupId: original.groupId, subtitle: original.subtitle, tags: original.tags, links: original.links })) { close(); return; }
     if (await save({ ...base.value, workspaces: { ...base.value.workspaces, [workspaceKey]: details } }, base.revision)) close();
   }
-  return <EditorFrame theme={theme} title={`Organize ${title}`}>
+  return <EditorFrame theme={theme} title="Edit workspace" changed={changed} close={close}>
+    {/* Ready to type, so a rename is quick; on phones that would bring up the keyboard over the other fields. */}
+    <Field theme={theme} label="Name" value={name} onChangeText={setName} placeholder={defaultName} autoFocus={canHover()}
+      onSubmit={() => void submit()} />
     <Choices theme={theme} label="Group" value={groupId} onSelect={setGroupId}
       options={[{ id: null, name: "Ungrouped" }, ...base.value.groups.map((item) => ({ id: item.id, name: groupPath(base.value.groups, item.id) }))]} />
-    <Field theme={theme} label="Subtitle" value={subtitle} onChangeText={setSubtitle} multiline placeholder="Add notes on separate lines" />
-    <Field theme={theme} label="Tags (comma separated)" value={tags} onChangeText={setTags} placeholder="review, backend" />
+    <Field theme={theme} label="Notes" value={subtitle} onChangeText={setSubtitle} multiline />
+    <Field theme={theme} label="Tags" value={tags} onChangeText={setTags} placeholder="review, backend" />
     <View style={{ gap: 5 }}>
       <Text style={{ color: theme.colors.foregroundMuted, fontSize: font.sm }}>GitHub links</Text>
       <View accessibilityLabel="Linked PRs and issues" style={{ gap: 2 }}>
@@ -162,53 +195,21 @@ export function WorkspaceEditor({ theme, title, workspaceKey, value, revision, s
           <LinkName link={link} theme={theme} state={statuses[link.url]?.state} />
           <Text style={{ color: theme.colors.foregroundMuted, fontSize: font.xs }}>found automatically</Text>
         </View>)}
-        {!links.length && !automatic.length ? <Text style={{ color: theme.colors.foregroundMuted, fontSize: font.sm }}>None yet.</Text> : null}
       </View>
-      <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 6 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
         <View style={{ flex: 1 }}>
-          <Field theme={theme} label="Add GitHub link" value={adding} onChangeText={setAdding} placeholder="PR or issue URL, or #123"
+          <Field theme={theme} label="Add GitHub link" hideLabel value={adding} onChangeText={setAdding} placeholder="PR or issue URL, or #123"
             onSubmit={() => void addTyped(links)} />
         </View>
         <Button theme={theme} label={looking ? "Looking up…" : "Add"} accessibilityLabel="Add link" disabled={saving || looking || !adding.trim()}
           onPress={() => void addTyped(links)} />
       </View>
-      <Text style={{ color: theme.colors.foregroundMuted, fontSize: font.sm }}>Paste a PR or issue URL from any repository, or a bare number like #456 to look it up in this workspace’s repository (workspaces on the plugin’s host only). Paseo’s detected PR and issues named in the workspace’s title or branch are found automatically.</Text>
     </View>
     <ErrorText theme={theme} message={error ?? saveError} />
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-      <Button theme={theme} label={saving ? "Saving…" : "Save workspace"} primary disabled={saving} onPress={() => void submit()} />
+      <Button theme={theme} label={saving || renaming ? "Saving…" : "Save workspace"} primary disabled={busy} onPress={() => void submit()} />
       <Button theme={theme} label="Cancel" disabled={saving} onPress={close} />
     </View>
     {saveError ? <Button theme={theme} label="Close and reload latest changes" disabled={saving} onPress={close} /> : null}
-  </EditorFrame>;
-}
-
-// Renames a workspace the way Paseo's own sidebar does: its title. An empty name goes back to Paseo's default name.
-export function RenameEditor({ theme, reference, title, defaultName, close }: {
-  theme: Theme; reference: WorkspaceRef; title: string; defaultName: string; close: () => void;
-}) {
-  const [name, setName] = useState(title);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  async function submit() {
-    const next = name.trim();
-    if (next === title) { close(); return; }
-    setSaving(true); setError(null);
-    try {
-      await getPaseoClient(reference.hostId).workspaces.ref(reference.id).setTitle(next || null);
-      close();
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure));
-      setSaving(false);
-    }
-  }
-  return <EditorFrame theme={theme} title="Rename workspace">
-    <Field theme={theme} label="Workspace name" value={name} onChangeText={setName} autoFocus onSubmit={() => void submit()} />
-    <Text style={{ color: theme.colors.foregroundMuted, fontSize: font.sm }}>Leave it empty to use Paseo’s name, “{defaultName}”.</Text>
-    <ErrorText theme={theme} message={error} />
-    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-      <Button theme={theme} label={saving ? "Saving…" : "Save name"} primary disabled={saving} onPress={() => void submit()} />
-      <Button theme={theme} label="Cancel" disabled={saving} onPress={close} />
-    </View>
   </EditorFrame>;
 }

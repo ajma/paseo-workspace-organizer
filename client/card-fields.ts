@@ -50,7 +50,7 @@ export function palette(theme: Theme) {
   };
 }
 
-// A PR's or issue's icon and color for its state, shared by rows, the details panel and Edit details.
+// A PR's or issue's icon and color for its state, shared by rows, the details panel and the workspace editor.
 export function linkLook(kind: CardLink["kind"], state: GithubState | undefined, theme: Theme): { icon: string; color: string } {
   const { muted, identity } = palette(theme);
   const color = state === "open" ? identity("emerald") : state === "merged" ? identity("violet")
@@ -86,8 +86,8 @@ export function fieldItems(model: CardModel, theme: Theme, options: { fields: Re
       color: model.hostColor ? identity(model.hostColor) : tone("host") }] });
   const project = [has("project") ? model.project : null,
     has("workspaceName") && model.workspaceName && model.workspaceName !== model.title ? model.workspaceName : null].filter(Boolean).join(" › ");
-  if (project) items.push({ key: "project", label: `${has("project") && model.project ? "Project" : "Workspace"} ${project}`, pieces: [{ text: options.full && model.projectPath
-    ? `${project} · ${displayPath(model.projectPath, true)}` : project, color: tone("project") }] });
+  if (project) items.push({ key: "project", label: `${has("project") && model.project ? "Project" : "Workspace"} ${project}`, pieces: [{ text: project, color: tone("project") },
+    ...(options.full && model.projectPath ? [{ text: displayPath(model.projectPath, true), color: muted }] : [])] });
   const agent = model.agent;
   if (agent && (has("agentBrand") || has("model") || has("thinking"))) {
     const name = [has("agentBrand") && (!has("model") || !agent.model) ? agent.provider : null, has("model") ? agent.model : null].filter(Boolean).join(" ");
@@ -106,8 +106,9 @@ export function fieldItems(model: CardModel, theme: Theme, options: { fields: Re
     else if (has("gitStatus") && (options.full || !branch)) pieces.push(git?.dirty === false
       ? { text: "working tree clean", color: theme.colors.statusSuccess }
       : { text: "Git status unknown", color: muted });
-    if (git && git.ahead !== null) pieces.push({ text: `↑${git.ahead}`, color: git.ahead ? theme.colors.statusSuccess : muted });
-    if (git && git.behind !== null) pieces.push({ text: `↓${git.behind}`, color: git.behind ? theme.colors.statusWarning : muted });
+    // A row only mentions commits there are; the details panel also shows zeros, which tell "level" from "unknown".
+    if (git && git.ahead !== null && (options.full || git.ahead)) pieces.push({ text: `↑${git.ahead}`, color: git.ahead ? theme.colors.statusSuccess : muted });
+    if (git && git.behind !== null && (options.full || git.behind)) pieces.push({ text: `↓${git.behind}`, color: git.behind ? theme.colors.statusWarning : muted });
     items.push({ key: "branch", label: branch ? "Branch" : "Git status", pieces });
   }
   if ((has("folder") || has("fullPath")) && model.directory) items.push({ key: "folder", label: "Folder",

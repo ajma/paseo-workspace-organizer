@@ -1,9 +1,9 @@
 // Drag and drop for rows and group headers, using the browser's own drag and drop (the desktop app and web). React
-// Native has none, so on iOS and Android nothing is draggable and workspaces move with Edit details instead.
+// Native has none, so on iOS and Android nothing is draggable and workspaces move with Edit workspace instead.
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Platform } from "react-native";
 
-export type DragPayload = { kind: "workspace"; key: string; bucket: string } | { kind: "group"; id: string } | { kind: "chip"; id: string };
+export type DragPayload = { kind: "workspace"; key: string; bucket: string; pinned: boolean } | { kind: "group"; id: string } | { kind: "chip"; id: string };
 export type DropPosition = "before" | "after" | "inside";
 
 type Listener = () => void;

@@ -100,8 +100,8 @@ export function FilterMenu({ theme, tab, onTab, filters, onToggle, onSetTags, on
           accessibilityLabel={`${item.label}${count ? `, ${count} selected` : ""}`} onPress={() => onTab(item.key)}
           style={{ flex: 1, paddingVertical: 8, alignItems: "center", borderBottomWidth: 2,
             borderBottomColor: active ? theme.colors.accent : "transparent" }}>
-          <Text numberOfLines={1} style={{ color: active ? theme.colors.foreground : theme.colors.foregroundMuted, fontSize: font.sm,
-            fontWeight: active ? "600" : "400" }}>{item.label}{count ? ` · ${count}` : ""}</Text>
+          <Text numberOfLines={1} style={{ color: active ? theme.colors.foreground : theme.colors.foregroundMuted, fontSize: font.sm }}>
+            {item.label}{count ? ` (${count})` : ""}</Text>
         </Pressable>;
       })}
     </View>
@@ -161,11 +161,9 @@ export function FilterMenu({ theme, tab, onTab, filters, onToggle, onSetTags, on
           {count(option.id)}
         </Pressable>;
       })}
-      {!choices.length ? <Text style={{ color: theme.colors.foregroundMuted, fontSize: font.sm, padding: 10 }}>No {current.plural} available.</Text> : null}
+      {!choices.length ? <Text style={{ color: theme.colors.foregroundMuted, fontSize: font.sm, padding: 10 }}>No {current.plural}</Text> : null}
     </ScrollView>
-    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, padding: 8,
-      borderTopWidth: 1, borderTopColor: theme.colors.border }}>
-      <Text style={{ flex: 1, color: theme.colors.foregroundMuted, fontSize: font.xs }}>Matches any checked value in a tab; tabs combine.</Text>
+    <View style={{ flexDirection: "row", justifyContent: "flex-end", padding: 8 }}>
       <Pressable accessibilityRole="button" accessibilityLabel="Close filters" onPress={onClose} style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
         <Text style={{ color: theme.colors.accent, fontSize: font.sm, fontWeight: "600" }}>Done</Text>
       </Pressable>
