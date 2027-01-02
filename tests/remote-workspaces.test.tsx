@@ -147,3 +147,20 @@ it("does not replay lists of a host that dropped before its first page", async (
   expect(requestsPerConnect).toEqual([1, 1, 1, 1, 1]);
   store.dispose();
 });
+
+it("keeps the row's branch and status together when the host sends a Git update first", async () => {
+  resetHost();
+  setWorkspaces([workspace("mini-1", "Watch", { hostId: "mini", branch: "watch-ghosting" })]);
+  const mini = fakeHost([remotePr]);
+  const store = createRemoteWorkspaces(() => mini.paseo);
+  render(<OrganizerSidebar theme={theme} layout={{ compact: false, platform: "web" }} index={makeIndex()} remoteWorkspaces={store}
+    active={{ workspace: null, agent: null }} navigation={{ openWorkspace: vi.fn() } as any} dismiss={vi.fn()} />);
+  await screen.findByLabelText("Uncommitted changes");
+  act(() => mini.observer().update({ type: "workspace_update", payload: { kind: "upsert", workspace: {
+    ...remotePr, gitRuntime: { currentBranch: "watch-fix", isDirty: false, aheadOfOrigin: 0, behindOfOrigin: 1 },
+  } } }));
+  expect(screen.getByLabelText("Branch").textContent).toContain("watch-fix");
+  expect(screen.getByLabelText("Branch").textContent).toContain("↓1");
+  expect(screen.queryByLabelText("Uncommitted changes")).toBeNull();
+  store.dispose();
+});

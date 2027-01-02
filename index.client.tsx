@@ -10,6 +10,7 @@ import { createLabelColorStore } from "./client/label-colors";
 import { createRemoteWorkspaces } from "./client/remote-workspaces";
 import { disposeProviderCatalogs } from "./client/agents";
 import { CardSettingsScreen } from "./client/card-settings";
+import { archiveGit } from "./shared/archive";
 import { contributeCelebration } from "./client/celebration/contribute";
 import { placeSidebar } from "./client/sidebar-placement";
 import { resolveLinkNumbers } from "./shared/link-resolve";
@@ -53,6 +54,7 @@ export default function contribute(client: PluginClientContext) {
   // With the plugin on several hosts, Paseo shows one copy's sidebar whatever its host, and each copy has its own host's
   // groups; so the copies agree on one: the only host running it, else this computer's or the one picked in Groups from.
   const removeSidebar = placeSidebar({ hostId: () => index.getSnapshot()?.hostId ?? null, subscribe: index.subscribe,
+    checkGit: (workspaceId) => client.rpc(archiveGit, { workspaceId }),
     localHosts: readLocalHostIds(), initialChoice: readStoredSidebarHost(), add: () => client.addSidebarView({
     id: "organized-workspaces", title: "Workspace organizer",
     description: "Nested custom groups with multiline notes, tags, PRs and issues",

@@ -93,7 +93,7 @@ export function hostBadge(chosen: HostBadge | null | undefined, isLocal: boolean
   return chosen ?? (isLocal ? "hidden" : "name");
 }
 
-type KeyEvent = { key: string; code?: string; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; target?: unknown;
+type KeyEvent = { key: string; repeat?: boolean; code?: string; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; target?: unknown;
   button?: number; defaultPrevented?: boolean; preventDefault(): void };
 type EventTarget = { addEventListener(type: string, listener: (event: KeyEvent) => void, capture?: boolean): void;
   removeEventListener(type: string, listener: (event: KeyEvent) => void, capture?: boolean): void };
@@ -112,7 +112,7 @@ export function onArchiveShortcut(handler: () => void): () => void {
   const listener = (event: KeyEvent) => {
     if (event.key !== "Backspace" || !event.shiftKey || event.altKey || !(mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey)) return;
     event.preventDefault();
-    handler();
+    if (!event.repeat) handler();
   };
   target.addEventListener("keydown", listener, true);
   return () => target.removeEventListener("keydown", listener, true);

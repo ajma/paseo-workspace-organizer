@@ -97,13 +97,18 @@ export function fieldItems(model: CardModel, theme: Theme, options: { fields: Re
     if (options.full && agent.status) pieces.push({ text: `agent ${agent.status}`, color: muted });
     items.push({ key: "agent", label: "Agent", pieces });
   }
-  if (has("branch") && model.branch) {
-    const pieces: Piece[] = [{ icon: "git-branch", text: model.branch, color: tone("branch"), mono: true }];
-    const git = has("gitStatus") ? model.git : null;
-    if (git?.dirty) pieces.push({ dot: true, color: theme.colors.statusWarning, text: options.full ? "uncommitted changes" : undefined });
+  const branch = has("branch") ? model.branch : null;
+  const git = has("gitStatus") ? model.git : null;
+  if (branch || git) {
+    const pieces: Piece[] = [];
+    if (branch) pieces.push({ icon: "git-branch", text: branch, color: tone("branch"), mono: true });
+    if (git?.dirty) pieces.push({ dot: true, color: theme.colors.statusWarning, text: options.full || !branch ? "uncommitted changes" : undefined });
+    else if (has("gitStatus") && (options.full || !branch)) pieces.push(git?.dirty === false
+      ? { text: "working tree clean", color: theme.colors.statusSuccess }
+      : { text: "Git status unknown", color: muted });
     if (git && git.ahead !== null) pieces.push({ text: `↑${git.ahead}`, color: git.ahead ? theme.colors.statusSuccess : muted });
     if (git && git.behind !== null) pieces.push({ text: `↓${git.behind}`, color: git.behind ? theme.colors.statusWarning : muted });
-    items.push({ key: "branch", label: "Branch", pieces });
+    items.push({ key: "branch", label: branch ? "Branch" : "Git status", pieces });
   }
   if ((has("folder") || has("fullPath")) && model.directory) items.push({ key: "folder", label: "Folder",
     pieces: [{ icon: "folder", text: displayPath(model.directory, options.full || has("fullPath")), color: tone("folder") }] });

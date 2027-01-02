@@ -31,6 +31,8 @@ import { noWorkspaceAgents, useAgentsByWorkspace, useProviderCatalog, type Works
 import { compareWorkspaces, type SortMode } from "../shared/sort";
 import { useLabelColors, type LabelColorStore } from "./label-colors";
 import { useRemoteWorkspaces, type RemoteWorkspaces } from "./remote-workspaces";
+import { useLiveGit } from "./live-git";
+import { checkWorkspaceGit } from "./archive-check";
 import { archiveWorkspace, useArchiveShortcut, useRowArchiver } from "./archive-shortcut";
 import { Leaving } from "./motion";
 import { GROUP_HEADER, stickyTop, SUBGROUP_HEADER } from "../shared/group-header";
@@ -83,9 +85,9 @@ function WithAgent({ agent, hostId, children }: { agent: AgentRef; hostId: strin
   return <>{children(snapshot ? { ...agentLabels(catalog, snapshot), modelId: snapshot.model, status: snapshot.status } : null)}</>;
 }
 
-const WorkspaceRow = memo(function WorkspaceRow({ reference, theme, navigation, active, now, details, detectedLinks, git, github, hostLabel, hostIconOnly, hostColor, card, labelList, setEditor, openInBrowser, rowRef, backdrop, main, running, done, failed, bucket, groupId, ownGroups, manual, busy, onDropRow }: WorkspaceAgents & {
+const WorkspaceRow = memo(function WorkspaceRow({ reference, theme, navigation, active, now, details, detectedLinks, gitBranch, git, github, hostLabel, hostIconOnly, hostColor, card, labelList, setEditor, openInBrowser, rowRef, backdrop, main, running, done, failed, bucket, groupId, ownGroups, manual, busy, onDropRow }: WorkspaceAgents & {
   reference: WorkspaceRef; theme: Theme; navigation: PluginSidebarViewProps["navigation"]; active: boolean; now: number;
-  details: ReturnType<typeof emptyDetails>; detectedLinks: ReturnType<typeof mergeLinks>; git: CardModel["git"]; hostLabel?: string;
+  details: ReturnType<typeof emptyDetails>; detectedLinks: ReturnType<typeof mergeLinks>; gitBranch: string | null; git: CardModel["git"]; hostLabel?: string;
   hostIconOnly: boolean; hostColor: IdentityColor | null;
   github: Record<string, GithubStatus>; card: CardConfig;
   labelList: readonly { name: string; color: IdentityColor }[];
@@ -119,16 +121,19 @@ const WorkspaceRow = memo(function WorkspaceRow({ reference, theme, navigation, 
   });
   // Archiving animates the row away first, then asks the host; if that fails the row comes back.
   const [leaving, setLeaving] = useState(false);
+  const [inspecting, setInspecting] = useState(false);
+  const live = useLiveGit(reference, (active || inspecting) && !leaving, gitBranch ?? workspace?.branch ?? null, git);
   const archive = () => setLeaving(true); // setting it again while leaving changes nothing
   useRowArchiver(reference.key, archive);
   const nodeRef = useCallback((node: unknown) => { dnd.ref(node); rowRef?.(node); }, [dnd.ref, rowRef]);
   if (!workspace) return null;
   const title = workspace.title ?? workspace.name;
+  const { branch } = live;
   const activityAt = lastActivityAt([workspace.lastPromptAt, workspace.statusEnteredAt, workspace.createdAt]);
   const base: Omit<CardModel, "agent"> = {
     title, workspaceName: workspace.name, indicator: workspace.indicator, indicatorLabel: workspace.indicatorLabel,
     project: workspace.projectDisplayName, hostLabel, hostColor, hostIconOnly,
-    branch: workspace.branch, git, directory: workspace.directory,
+    branch, git: live.git, directory: workspace.directory,
     projectPath: workspace.projectRootPath, statusSince: lastActivityAt([workspace.statusEnteredAt]), lastActivityAt: activityAt,
     labels: [...new Set([...workspace.labels, ...details.tags])].map((name) => ({ name,
       source: workspace.labels.includes(name) ? "label" as const : "tag" as const,
@@ -147,11 +152,11 @@ const WorkspaceRow = memo(function WorkspaceRow({ reference, theme, navigation, 
     projectIcon={workspace.project ? <ProjectIcon project={workspace.project} size={font.md} /> : undefined}
     onOpen={() => navigation.openWorkspace(reference)}
     actions={{
-      onArchive: archive,
+      setInspecting, checkGit: () => checkWorkspaceGit(reference), onArchive: archive,
       onEdit: () => setEditor({ kind: "workspace", key, title }),
       onRename: () => setEditor({ kind: "rename", reference, title, defaultName: workspace.name }),
       onCopyPath: workspace.directory ? () => void copyText(workspace.directory).then(() => toast.show("Path copied")) : undefined,
-      onCopyBranch: workspace.branch ? () => void copyText(workspace.branch!).then(() => toast.show("Branch name copied")) : undefined,
+      onCopyBranch: branch ? () => void copyText(branch).then(() => toast.show("Branch name copied")) : undefined,
       pinned: Boolean(workspace.pinnedAt),
       onTogglePin: () => {
         try {
@@ -364,10 +369,10 @@ function WorkspaceTree({ theme, navigation, active, layout, settings, runtime, c
   const matchesQuery = (workspace: Snapshot) => {
     if (!queryActive) return true;
     const details = value.workspaces[workspace.ref.key] ?? defaultDetails;
-    const detected = entryFor(workspace.hostId, workspace.id)?.links ?? [];
+    const entry = entryFor(workspace.hostId, workspace.id);
     if (details.groupId && !groupPaths.has(details.groupId)) groupPaths.set(details.groupId, groupPath(value.groups, details.groupId));
-    return matchesSearch(query, searchTerms(workspace.title ?? workspace.name, workspace.branch, workspace.labels, details,
-      mergeLinks(detected, details.links), details.groupId ? [groupPaths.get(details.groupId)!] : []));
+    return matchesSearch(query, searchTerms(workspace.title ?? workspace.name, entry?.branch ?? workspace.branch, workspace.labels, details,
+      mergeLinks(entry?.links ?? [], details.links), details.groupId ? [groupPaths.get(details.groupId)!] : []));
   };
   const shown = (workspace: Snapshot) => visibleWorkspace(workspace)
     && (!filtersActive || matchesFilters(factsFor(workspace, filters.prs.length > 0), filters)) && matchesQuery(workspace);
@@ -480,7 +485,7 @@ function WorkspaceTree({ theme, navigation, active, layout, settings, runtime, c
       return <WorkspaceRow key={ref.key} reference={ref} theme={theme} navigation={navigation} now={now} openInBrowser={openInBrowser}
         active={ref.key === active.workspace?.key} details={value.workspaces[ref.key] ?? defaultDetails} {...(agentsByWorkspace.get(ref.key) ?? noWorkspaceAgents)}
         github={githubFor(ref.hostId, ref.id)} card={card} labelList={labelList}
-        git={entry?.git ?? null} detectedLinks={entry?.links ?? defaultDetails.links}
+        gitBranch={entry?.branch ?? null} git={entry?.git ?? null} detectedLinks={entry?.links ?? defaultDetails.links}
         hostLabel={hosts.length > 1 && badge !== "hidden" ? hostLabels.get(ref.hostId) : undefined}
         hostIconOnly={badge === "icon"} hostColor={hostAppearance.get(ref.hostId)?.color ?? null}
         setEditor={setEditor} bucket={bucket} groupId={groupId} ownGroups={ownGroups} manual={manual} busy={busy} onDropRow={onDropRow}

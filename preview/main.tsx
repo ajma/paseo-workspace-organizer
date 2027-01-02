@@ -3,6 +3,7 @@ Reflect.set(globalThis, "global", globalThis);
 import { createRoot } from "react-dom/client";
 import { useState } from "react";
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { placeSidebar } from "../client/sidebar-placement";
 import { OrganizerSidebar } from "../client/sidebar";
 import { CardSettingsScreen } from "../client/card-settings";
 import { agent, makeIndex, setAgents, setWorkspaces, theme, workspace } from "./host";
@@ -42,12 +43,21 @@ if (!showcase) {
 }
 
 const index = makeIndex(showcase?.index);
+const checkGit = async (id: string) => {
+  const entry = index.getSnapshot().entries.find((entry) => entry.id === id);
+  if (entry?.git) return { ...entry.git, branch: entry.branch };
+  if (id === "webhooks" || id === "mobile") return { branch: id === "webhooks" ? "fix/webhook-retries" : "feature/mobile", dirty: false, ahead: 0, behind: 0 };
+  if (id === "sidebar") return { branch: "feature/sidebar-organizer", dirty: true, ahead: 2, behind: 0 };
+  return null;
+};
+placeSidebar({ hostId: () => "local", subscribe: index.subscribe, localHosts: new Set(["local"]),
+  initialChoice: null, checkGit, add: () => () => {} });
 // The merge celebration overlay, as the plugin mounts it in Paseo; its settings screen feeds it settings.
 const celebrations = createCelebrationStore();
 const presentation = createPresentationStore();
 presentation.update(theme);
 document.body.style.background = theme.colors.surface0;
-mountBrowserOverlay({ store: celebrations, presentation, onOpenWorkspace() {}, async onArchive() {}, onPresented() {} });
+mountBrowserOverlay({ store: celebrations, presentation, checkGit, onOpenWorkspace() {}, async onArchive() {}, onPresented() {} });
 const celebrate = () => celebrations.show({ ...previewCelebration, id: `preview-${Date.now()}` });
 if (showcase && new URLSearchParams(location.search).has("celebrate")) {
   presentation.updateSettings(celebrationDefaults);

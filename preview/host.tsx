@@ -170,7 +170,9 @@ export function getPaseoClient(_hostId: string) {
   return {
     providers: { snapshot: async () => providerSnapshot, subscribe: () => () => {} },
     workspaces: {
-      ref: (id: string) => ({ setMetadata: async (patch: Record<string, unknown>) => { metadataCalls.push({ hostId: _hostId, id, patch }); },
+      ref: (id: string) => ({
+        refresh: async () => workspaces.find((item) => item.hostId === _hostId && item.id === id) ?? null,
+        setMetadata: async (patch: Record<string, unknown>) => { metadataCalls.push({ hostId: _hostId, id, patch }); },
         setPinned: async () => ({}),
         setTitle: async (title: string | null) => {
           renameCalls.push({ id, title });
@@ -181,9 +183,10 @@ export function getPaseoClient(_hostId: string) {
         } }),
       archive: async (id: string) => {
         archiveCalls.push(id);
-        if (archiveError) throw new Error(archiveError);
+        if (archiveError) return { error: archiveError };
         workspaces = workspaces.map((item) => item.id === id ? { ...item, archivingAt: new Date().toISOString() } : item);
         emit();
+        return { error: null };
       },
     },
   };

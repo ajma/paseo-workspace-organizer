@@ -2,6 +2,7 @@
 // whatever its host. The copies share this record on globalThis (which hosts run, which is picked) and each applies
 // sidebarHostFor, so exactly one adds the sidebar. If copies don't share globalThis, each decides alone, as before.
 import { useSyncExternalStore } from "react";
+import type { ArchiveGit } from "../shared/archive";
 import { sidebarHostFor } from "../shared/sidebar-placement";
 
 // Versioned, and checked before use: copies on different hosts may run different versions of the plugin, and a
@@ -10,7 +11,9 @@ const REGISTRY_KEY = "__workspaceOrganizerCopies.v2";
 // Long enough for this computer's daemon to report its host before another host's copy steps in.
 export const LOCAL_COPY_WAIT_MS = 2000;
 
+type ArchiveReader = (id: string) => Promise<ArchiveGit | null>;
 type Registry = {
+  readers?: Map<symbol, ArchiveReader>;
   copies: Map<symbol, string | null>; chosen: string | null | undefined; waited: boolean; timer?: ReturnType<typeof setTimeout>;
   listeners: Set<() => void>; version: number; snapshot?: { version: number; running: string[]; chosen: string | null };
 };
@@ -61,8 +64,15 @@ export function useSidebarHosts(): { running: string[]; chosen: string | null } 
   });
 }
 
-export function placeSidebar({ hostId, subscribe, localHosts, initialChoice, add, waitMs = LOCAL_COPY_WAIT_MS }: {
-  hostId: () => string | null; subscribe: (listener: () => void) => () => void; localHosts: ReadonlySet<string>;
+// Each copy can only ask its own daemon to inspect a worktree.
+export function archiveReaderFor(hostId: string) {
+  let state: Registry;
+  try { state = registry(); } catch { return undefined; }
+  for (const [key, reader] of state.readers ?? []) if (state.copies.get(key) === hostId) return reader;
+}
+
+export function placeSidebar({ hostId, subscribe, localHosts, initialChoice, add, checkGit, waitMs = LOCAL_COPY_WAIT_MS }: {
+  checkGit?: ArchiveReader; hostId: () => string | null; subscribe: (listener: () => void) => () => void; localHosts: ReadonlySet<string>;
   // The pick saved on this device, read before any sidebar has drawn.
   initialChoice: string | null; add: () => () => void; waitMs?: number;
 }): () => void {
@@ -74,6 +84,7 @@ export function placeSidebar({ hostId, subscribe, localHosts, initialChoice, add
   if (!state.timer && !state.waited) state.timer = setTimeout(() => { state.waited = true; changed(state); }, waitMs);
   const me = Symbol("copy");
   state.copies.set(me, null);
+  if (checkGit) (state.readers ??= new Map()).set(me, checkGit);
   let remove: (() => void) | null = null, stopped = false;
   const update = () => {
     if (stopped) return;
@@ -92,6 +103,7 @@ export function placeSidebar({ hostId, subscribe, localHosts, initialChoice, add
     unsubscribe();
     state.listeners.delete(update);
     remove?.(); remove = null;
+    state.readers?.delete(me);
     state.copies.delete(me);
     changed(state);
   };

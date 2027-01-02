@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Text } from "react-native";
 import { WorkspaceCardView, displayPath } from "../client/card";
 import { sampleCard } from "../client/card-sample";
@@ -9,6 +9,7 @@ import { WORKING_GLOW } from "../client/motion";
 import { linkLook } from "../client/card-fields";
 import { blend, raise } from "../shared/group-colors";
 
+const checkClean = async () => ({ branch: "feat/tasks-board", dirty: false, ahead: 0, behind: 0 });
 const draw = (fields: readonly CardField[], extra: Partial<Parameters<typeof WorkspaceCardView>[0]> = {}) =>
   render(<WorkspaceCardView theme={theme} model={sampleCard(Date.now())} fields={new Set(fields)} labelLimit="all" titleLines="2"
     projectIcon={<Text>ICON</Text>} {...extra} />);
@@ -90,8 +91,8 @@ it("shows the host beside a server icon after the project", () => {
   expect(screen.getByText("better-paseo › tasks-board")).toBeTruthy();
 });
 
-it("shows archive and ⋯ while the pointer is on the card; archive asks for a second press; the menu runs actions", () => {
-  const actions = { onArchive: vi.fn(), onEdit: vi.fn(), onRename: vi.fn(), onCopyPath: vi.fn(), onCopyBranch: vi.fn(), onTogglePin: vi.fn(), pinned: false };
+it("shows archive and ⋯ while the pointer is on the card; archive asks for a second press; the menu runs actions", async () => {
+  const actions = { checkGit: checkClean, onArchive: vi.fn(), onEdit: vi.fn(), onRename: vi.fn(), onCopyPath: vi.fn(), onCopyBranch: vi.fn(), onTogglePin: vi.fn(), pinned: false };
   const onOpen = vi.fn();
   render(<WorkspaceCardView theme={theme} model={sampleCard(Date.now())} fields={new Set(cardFields)} labelLimit="all" titleLines="2" onOpen={onOpen} actions={actions} />);
   const card = screen.getByLabelText("Branch").closest('[data-testid="workspace-row"]') as HTMLElement;
@@ -99,8 +100,8 @@ it("shows archive and ⋯ while the pointer is on the card; archive asks for a s
   fireEvent.pointerEnter(card, { pointerType: "mouse" });
   fireEvent.click(screen.getByRole("button", { name: "Archive workspace" }));
   expect(actions.onArchive).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Confirm archive" }));
-  expect(actions.onArchive).toHaveBeenCalledTimes(1);
+  fireEvent.click(await screen.findByRole("button", { name: "Confirm archive" }));
+  await waitFor(() => expect(actions.onArchive).toHaveBeenCalledTimes(1));
   expect(onOpen).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Workspace actions" }));
   expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Edit details", "Rename…", "Copy path", "Copy branch name", "Pin to top", "Archive…"]);
@@ -115,19 +116,19 @@ it("shows archive and ⋯ while the pointer is on the card; archive asks for a s
   expect(actions.onTogglePin).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole("button", { name: "Workspace actions" }));
   fireEvent.click(screen.getByRole("menuitem", { name: "Archive…" }));
-  expect(screen.getByRole("button", { name: "Confirm archive" })).toBeTruthy();
+  expect(await screen.findByRole("button", { name: "Confirm archive" })).toBeTruthy();
   // A pending confirmation stays visible after the pointer leaves so it can still be confirmed.
   fireEvent.pointerLeave(card, { pointerType: "mouse" });
-  expect(screen.getByRole("button", { name: "Confirm archive" })).toBeTruthy();
+  expect(await screen.findByRole("button", { name: "Confirm archive" })).toBeTruthy();
   expect(onOpen).not.toHaveBeenCalled();
 });
 
-it("confirms archiving with a red Archive button beside Cancel, which backs out", () => {
-  const actions = { onArchive: vi.fn(), pinned: false };
+it("confirms archiving with a red Archive button beside Cancel, which backs out", async () => {
+  const actions = { checkGit: checkClean, onArchive: vi.fn(), pinned: false };
   render(<WorkspaceCardView theme={theme} model={sampleCard(Date.now())} fields={new Set(cardFields)} labelLimit="all" titleLines="2" onOpen={vi.fn()} actions={actions} />);
   fireEvent.pointerEnter(screen.getByLabelText("Branch").closest('[data-testid="workspace-row"]') as HTMLElement, { pointerType: "mouse" });
   fireEvent.click(screen.getByRole("button", { name: "Archive workspace" }));
-  expect(screen.getByRole("button", { name: "Confirm archive" }).textContent).toBe("Archive");
+  expect((await screen.findByRole("button", { name: "Confirm archive" })).textContent).toBe("Archive");
   expect(screen.getByRole("button", { name: "Cancel archive" }).textContent).toBe("Cancel");
   // While confirming, ⋯ steps aside so the two choices have room.
   expect(screen.queryByRole("button", { name: "Workspace actions" })).toBeNull();
@@ -135,14 +136,14 @@ it("confirms archiving with a red Archive button beside Cancel, which backs out"
   expect(screen.queryByRole("button", { name: "Confirm archive" })).toBeNull();
   expect(screen.getByRole("button", { name: "Archive workspace" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Archive workspace" }));
-  fireEvent.click(screen.getByRole("button", { name: "Confirm archive" }));
-  expect(actions.onArchive).toHaveBeenCalledTimes(1);
+  fireEvent.click(await screen.findByRole("button", { name: "Confirm archive" }));
+  await waitFor(() => expect(actions.onArchive).toHaveBeenCalledTimes(1));
 });
 
 it("hides the buttons when the pointer leaves, and shows none without actions", () => {
   vi.useFakeTimers();
   const view = render(<WorkspaceCardView theme={theme} model={sampleCard(Date.now())} fields={new Set(cardFields)} labelLimit="all" titleLines="2"
-    actions={{ onArchive: vi.fn(), pinned: true, onTogglePin: vi.fn() }} />);
+    actions={{ checkGit: checkClean, onArchive: vi.fn(), pinned: true, onTogglePin: vi.fn() }} />);
   const card = screen.getByLabelText("Branch").closest('[data-testid="workspace-row"]') as HTMLElement;
   fireEvent.pointerEnter(card, { pointerType: "mouse" });
   fireEvent.click(screen.getByRole("button", { name: "Workspace actions" }));
@@ -161,7 +162,7 @@ it("hides the buttons when the pointer leaves, and shows none without actions", 
 
 it("keeps the ⋯ menu open while the pointer moves onto it, so an item can be clicked", () => {
   vi.useFakeTimers();
-  const actions = { onArchive: vi.fn(), onCopyPath: vi.fn(), pinned: false };
+  const actions = { checkGit: checkClean, onArchive: vi.fn(), onCopyPath: vi.fn(), pinned: false };
   render(<WorkspaceCardView theme={theme} model={sampleCard(Date.now())} fields={new Set(cardFields)} labelLimit="all" titleLines="2" actions={actions} />);
   const row = screen.getByLabelText("Branch").closest('[data-testid="workspace-row"]') as HTMLElement;
   fireEvent.pointerEnter(row, { pointerType: "mouse" });
@@ -284,4 +285,41 @@ it("lets a colored group's tint show through a hovered or open row", () => {
   // Without a backdrop the theme's own colors are used.
   draw([], { active: true });
   expect(screen.getByTestId("workspace-row").style.backgroundColor).toBe(toRgb(theme.colors.surface2));
+});
+
+it("checks Git even with hidden fields and never uses a stale clean result to archive", async () => {
+  const clean = { branch: "topic", dirty: false, ahead: 0, behind: 0 };
+  const checkGit = vi.fn().mockResolvedValueOnce(clean).mockResolvedValue({ ...clean, dirty: true, ahead: 1 });
+  const onArchive = vi.fn();
+  draw([], { actions: { pinned: false, onArchive, checkGit } });
+  fireEvent.pointerEnter(screen.getByTestId("workspace-row"), { pointerType: "mouse" });
+  fireEvent.click(screen.getByLabelText("Archive workspace"));
+  expect(screen.getByText("Checking Git…")).toBeTruthy();
+  expect(screen.queryByLabelText("Confirm archive")).toBeNull();
+  await screen.findByText("Working tree clean");
+  fireEvent.click(screen.getByLabelText("Confirm archive"));
+  await screen.findByText(/Uncommitted changes · 1 commit ahead/);
+  expect(onArchive).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByLabelText("Archive anyway"));
+  await waitFor(() => expect(onArchive).toHaveBeenCalledOnce());
+});
+
+it("can show Git status independently of the branch setting", () => {
+  draw(["gitStatus"]);
+  expect(screen.getByLabelText("Git status").textContent).toContain("↑3");
+  expect(screen.getByLabelText("Git status").textContent).toContain("uncommitted changes");
+  expect(screen.queryByText("feat/tasks-board")).toBeNull();
+});
+
+it("allows cancellation during a slow check and discards the late result", async () => {
+  let resolve!: (value: null) => void;
+  const checkGit = () => new Promise<null>((done) => { resolve = done; });
+  const onArchive = vi.fn();
+  draw([], { actions: { pinned: false, onArchive, checkGit } });
+  fireEvent.pointerEnter(screen.getByTestId("workspace-row"), { pointerType: "mouse" });
+  fireEvent.click(screen.getByLabelText("Archive workspace"));
+  fireEvent.click(screen.getByLabelText("Cancel archive"));
+  await act(async () => { resolve(null); });
+  expect(screen.queryByText(/Git status unavailable/)).toBeNull();
+  expect(onArchive).not.toHaveBeenCalled();
 });

@@ -906,16 +906,16 @@ it("labels the clear chip \"Clear\" while chip text is shown, and leaves just it
 
 it("archives a workspace from its row once confirmed, and brings the row back if archiving fails", async () => {
   show();
-  const archiveFrom = (title: string) => {
+  const archiveFrom = async (title: string) => {
     fireEvent.pointerEnter(rowOf(title), { pointerType: "mouse" });
     fireEvent.click(screen.getByRole("button", { name: "Archive workspace" }));
-    fireEvent.click(screen.getByRole("button", { name: "Confirm archive" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Archive anyway" }));
   };
-  archiveFrom("Explore next ideas");
+  await archiveFrom("Explore next ideas");
   await waitFor(() => expect(screen.queryByText("Explore next ideas")).toBeNull());
   expect(archiveCalls).toEqual(["notes"]);
   failArchives("Host said no");
-  archiveFrom("Polish compact sidebar layout");
+  await archiveFrom("Polish compact sidebar layout");
   await waitFor(() => expect(archiveCalls).toEqual(["notes", "mobile"]));
   // The row comes back.
   await waitFor(() => expect(screen.getByText("Polish compact sidebar layout")).toBeTruthy());
@@ -1169,4 +1169,32 @@ it("keeps naming a No project filter after the last such workspace is gone", asy
   act(() => setWorkspaces([workspace("zebra", "Stripe work", { projectId: "zebra", projectDisplayName: "zebra" })]));
   expect(screen.getByRole("checkbox", { name: "Filter project No project" })).toBeTruthy();
   expect(screen.queryByText(/Unavailable project/)).toBeNull();
+});
+
+it("checks the active branch directly, follows changes without host events and stops on unmount", async () => {
+  vi.useFakeTimers();
+  const checkGit = vi.fn().mockResolvedValueOnce({ branch: "first", dirty: true, ahead: 1, behind: 2 })
+    .mockResolvedValue({ branch: "second", dirty: false, ahead: 0, behind: 0 });
+  const stop = placeSidebar({ hostId: () => "local", subscribe: () => () => {}, localHosts: new Set(["local"]),
+    initialChoice: null, checkGit, add: () => () => {} });
+  try {
+    const w = workspace("sidebar", "Test", { branch: "stale" });
+    setWorkspaces([w, workspace("inactive", "Other")]);
+    const view = render(<OrganizerSidebar theme={theme} layout={{ compact: false, platform: "web" }}
+      active={{ workspace: w.ref, agent: null }} navigation={{ openWorkspace: vi.fn() } as any} dismiss={vi.fn()} index={makeIndex()} />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+    expect(checkGit).toHaveBeenCalledExactlyOnceWith("sidebar");
+    const branch = () => within(rowOf("Test")).getByLabelText("Branch").textContent;
+    expect(branch()).toBe("first↑1↓2");
+    expect(screen.getByLabelText("Uncommitted changes")).toBeTruthy();
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+    expect(branch()).toBe("second↑0↓0");
+    expect(screen.queryByLabelText("Uncommitted changes")).toBeNull();
+    fireEvent.pointerEnter(rowOf("Other"), { pointerType: "mouse" });
+    await act(async () => { await vi.advanceTimersByTimeAsync(600); });
+    expect(checkGit).toHaveBeenLastCalledWith("inactive");
+    view.unmount();
+    await act(async () => { await vi.advanceTimersByTimeAsync(11_000); });
+    expect(checkGit).toHaveBeenCalledTimes(3);
+  } finally { stop(); vi.useRealTimers(); }
 });
