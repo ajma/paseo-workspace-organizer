@@ -33,6 +33,7 @@ import { useLabelColors, type LabelColorStore } from "./label-colors";
 import { useRemoteWorkspaces, type RemoteWorkspaces } from "./remote-workspaces";
 import { useLiveGit } from "./live-git";
 import { checkWorkspaceGit } from "./archive-check";
+import type { ArchiveConfirmation } from "../shared/archive";
 import { archiveWorkspace, useArchiveShortcut, useRowArchiver } from "./archive-shortcut";
 import { Leaving } from "./motion";
 import { dismissRootProps, useCloseOnLeave, useDismiss } from "./dismiss";
@@ -124,10 +125,11 @@ const WorkspaceRow = memo(function WorkspaceRow({ reference, theme, navigation, 
     },
   });
   // Archiving animates the row away first, then asks the host; if that fails the row comes back.
-  const [leaving, setLeaving] = useState(false);
+  const [pendingArchive, setPendingArchive] = useState<ArchiveConfirmation | null>(null);
+  const leaving = pendingArchive !== null;
   const [inspecting, setInspecting] = useState(false);
   const live = useLiveGit(reference, (active || inspecting) && !leaving, gitBranch ?? workspace?.branch ?? null, git);
-  const archive = () => setLeaving(true); // setting it again while leaving changes nothing
+  const archive = (confirmed: ArchiveConfirmation) => setPendingArchive((pending) => pending ?? confirmed);
   useRowArchiver(reference.key, archive);
   const nodeRef = useCallback((node: unknown) => { dnd.ref(node); rowRef?.(node); }, [dnd.ref, rowRef]);
   if (!workspace) return null;
@@ -176,7 +178,9 @@ const WorkspaceRow = memo(function WorkspaceRow({ reference, theme, navigation, 
     }}>
     <ErrorText theme={theme} message={error} />
   </WorkspaceCardView>;
-  return <Leaving leaving={leaving} onGone={() => archiveWorkspace(reference, toast, undefined, () => setLeaving(false))}>
+  return <Leaving leaving={leaving} onGone={() => {
+    if (pendingArchive) archiveWorkspace(reference, pendingArchive, toast, undefined, () => setPendingArchive(null));
+  }}>
     {main ? <WithAgent agent={main} hostId={reference.hostId}>{render}</WithAgent> : render(null)}
   </Leaving>;
 });

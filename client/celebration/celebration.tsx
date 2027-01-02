@@ -10,6 +10,7 @@ import {
 import type { PluginHostProps } from "@getpaseo/plugin/client";
 import { confettiOptions, headline, type CelebrationSettings } from "../../shared/celebration/settings";
 import { useArchiveCheck } from "../archive-check";
+import type { ArchiveConfirmation } from "../../shared/archive";
 import type { OverlayRootProps } from "./root";
 import type { CelebrationStore } from "./store";
 import { Confetti } from "./confetti.web";
@@ -44,7 +45,7 @@ export function CelebrationOverlay({
   store: CelebrationStore;
   settings: CelebrationSettings;
   checkGit: OverlayRootProps["checkGit"];
-  onArchive?: (workspaceId: string) => Promise<void>;
+  onArchive?: OverlayRootProps["onArchive"];
   onOpenWorkspace?: (workspaceId: string) => void;
   shortcuts?: CelebrationShortcuts;
 }) {
@@ -254,7 +255,7 @@ function CelebrationActions({
   theme: PluginHostProps["theme"];
   workspaceId?: string;
   checkGit: OverlayRootProps["checkGit"];
-  onArchive?: (workspaceId: string) => Promise<void>;
+  onArchive?: OverlayRootProps["onArchive"];
   onArchiveError: (message: string) => void;
   onOpenWorkspace?: (workspaceId: string) => void;
   onDismiss: () => void;
@@ -265,7 +266,7 @@ function CelebrationActions({
   const archivingRef = useRef(false);
   const canArchive = Boolean(workspaceId && onArchive);
   const confirmation = useArchiveCheck({
-    checkGit: () => workspaceId ? checkGit(workspaceId) : Promise.resolve(null), onArchive: () => void archive(), preview: canArchive,
+    checkGit: () => workspaceId ? checkGit(workspaceId) : Promise.resolve(null), onArchive: archive, preview: canArchive,
   });
   const { review } = confirmation;
   const archiveDisabled = !canArchive || !review;
@@ -282,12 +283,12 @@ function CelebrationActions({
       setError(error instanceof Error ? error.message : "Could not open workspace. Try again.");
     }
   }
-  async function archive() {
+  async function archive(confirmed: ArchiveConfirmation) {
     if (!isCurrent() || !workspaceId || !onArchive || archivingRef.current) return;
     archivingRef.current = true;
     onDismiss();
     try {
-      await onArchive(workspaceId);
+      await onArchive(workspaceId, confirmed);
     } catch (error) {
       onArchiveError(error instanceof Error ? error.message : "Could not archive workspace. Try again.");
     }

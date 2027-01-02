@@ -6,7 +6,7 @@ import { Pressable, ScrollView, Text, useWindowDimensions, View } from "react-na
 import { placeSidebar } from "../client/sidebar-placement";
 import { OrganizerSidebar } from "../client/sidebar";
 import { CardSettingsScreen } from "../client/card-settings";
-import { agent, makeIndex, setAgents, setWorkspaces, theme, workspace } from "./host";
+import { agent, getPaseoClient, makeIndex, setAgents, setWorkspaces, theme, workspace } from "./host";
 import { loadShowcase, showcaseCelebration } from "./showcase";
 import { parseGithubLink } from "../shared/organization";
 import { createCelebrationStore } from "../client/celebration/store";
@@ -28,7 +28,7 @@ if (showcase) {
 }
 if (!showcase) {
   setWorkspaces([
-    workspace("sidebar", "Restructure workspace navigation", { name: "sidebar-organizer", labels: ["plugin", "📲 S25", "review:ui"], branch: "feature/sidebar-organizer",
+    workspace("sidebar", "Restructure workspace navigation", { name: "sidebar-organizer", labels: ["plugin", "📲 S25", "review:ui"], branch: "feature/sidebar-organizer", uncommittedFiles: 729,
       lastPromptAt: minutesAgo(12), statusEnteredAt: minutesAgo(12), createdAt: minutesAgo(600), directory: "/Users/me/work/paseo/.worktrees/sidebar" }),
     workspace("search", "Search by GitHub references", { indicator: "needs_input", indicatorLabel: "Needs input", status: "needs_input",
       labels: ["search", "📲 P10", "review:api"], lastPromptAt: minutesAgo(95), statusEnteredAt: minutesAgo(80), createdAt: minutesAgo(2000) }),
@@ -44,10 +44,11 @@ if (!showcase) {
 
 const index = makeIndex(showcase?.index);
 const checkGit = async (id: string) => {
+  const files = (await getPaseoClient("local").workspaces.ref(id).refresh())?.uncommittedFiles;
   const entry = index.getSnapshot().entries.find((entry) => entry.id === id);
-  if (entry?.git) return { ...entry.git, branch: entry.branch };
+  if (entry?.git) return { ...entry.git, branch: entry.branch, files };
   if (id === "webhooks" || id === "mobile") return { branch: id === "webhooks" ? "fix/webhook-retries" : "feature/mobile", dirty: false, ahead: 0, behind: 0 };
-  if (id === "sidebar") return { branch: "feature/sidebar-organizer", dirty: true, ahead: 2, behind: 0 };
+  if (id === "sidebar") return { branch: "feature/sidebar-organizer", dirty: true, files, ahead: 2, behind: 0 };
   return null;
 };
 placeSidebar({ hostId: () => "local", subscribe: index.subscribe, localHosts: new Set(["local"]),

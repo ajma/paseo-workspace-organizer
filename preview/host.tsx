@@ -14,7 +14,7 @@ const ref = (id: string, hostId = "local") => ({ kind: "workspace" as const, hos
 export const workspace = (id: string, title: string, extra: Record<string, any> = {}) => ({
   hostId: "local", id, title, name: title, directory: `/work/${id}`, projectId: "paseo", projectDisplayName: "paseo",
   projectRootPath: "/work/paseo", projectKind: "git", kind: "worktree", labels: [], branch: `feature/${id}`,
-  background: false, archivingAt: null, indicator: "running", indicatorLabel: "Running", status: "running", ...extra,
+  background: false, archivingAt: null, uncommittedFiles: 0, indicator: "running", indicatorLabel: "Running", status: "running", ...extra,
   ref: ref(id, extra.hostId ?? "local"),
   // Like Paseo, a workspace created without a project has a null project and null project fields.
   ...(extra.projectId === null ? { projectDisplayName: null, projectRootPath: null, projectKind: null } : {}),
@@ -185,12 +185,19 @@ export function getPaseoClient(_hostId: string) {
           emit();
           return { title };
         } }),
-      archive: async (id: string) => {
+      archive: async (id: string, options?: { force?: boolean }) => {
         archiveCalls.push(id);
-        if (archiveError) return { error: archiveError };
-        workspaces = workspaces.map((item) => item.id === id ? { ...item, archivingAt: new Date().toISOString() } : item);
+        if (archiveError) return { archivedAt: null, error: archiveError };
+        const target = workspaces.find((item) => item.id === id && item.hostId === _hostId);
+        const files = target?.uncommittedFiles;
+        if (files && !options?.force) {
+          const message = `${files} ${files === 1 ? "file has" : "files have"} uncommitted changes that will be deleted.`;
+          return { archivedAt: null, error: message, warnings: [{ code: "worktree.uncommitted_changes", params: { files }, message }] };
+        }
+        const archivedAt = new Date().toISOString();
+        workspaces = workspaces.map((item) => item === target ? { ...item, archivingAt: archivedAt } : item);
         emit();
-        return { error: null };
+        return { archivedAt, error: null };
       },
     },
   };

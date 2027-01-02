@@ -305,6 +305,21 @@ it("checks Git even with hidden fields and never uses a stale clean result to ar
   await waitFor(() => expect(onArchive).toHaveBeenCalledOnce());
 });
 
+it("asks again if the number of files to discard changes while the worktree stays dirty", async () => {
+  const git = { branch: "topic", dirty: true, files: 1, ahead: 0, behind: 0 };
+  const checkGit = vi.fn().mockResolvedValueOnce(git).mockResolvedValue({ ...git, files: 729 });
+  const onArchive = vi.fn();
+  draw([], { actions: { pinned: false, onArchive, checkGit } });
+  fireEvent.pointerEnter(screen.getByTestId("workspace-row"), { pointerType: "mouse" });
+  fireEvent.click(screen.getByLabelText("Archive workspace"));
+  await screen.findByText(/discard changes in 1 file\b/);
+  fireEvent.click(screen.getByLabelText("Archive anyway"));
+  await screen.findByText(/discard changes in 729 files/);
+  expect(onArchive).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByLabelText("Archive anyway"));
+  await waitFor(() => expect(onArchive).toHaveBeenCalledExactlyOnceWith({ discardChanges: true, files: 729 }));
+});
+
 it("can show Git status independently of the branch setting", () => {
   draw(["gitStatus"]);
   expect(screen.getByLabelText("Git status").textContent).toContain("↑3");

@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { AppState, useWindowDimensions } from "react-native";
 import { CelebrationOverlay } from "./celebration";
-import type { ArchiveGit } from "../../shared/archive";
+import type { ArchiveConfirmation, ArchiveGit } from "../../shared/archive";
 import type { CelebrationStore } from "./store";
 import type { PresentationStore } from "./presentation";
 import type { CelebrationShortcuts } from "./shortcuts";
@@ -12,7 +12,7 @@ export interface OverlayRootProps {
   shortcuts?: CelebrationShortcuts;
   onOpenWorkspace?: (workspaceId: string) => void;
   checkGit: (workspaceId: string) => Promise<ArchiveGit | null>;
-  onArchive?: (workspaceId: string) => Promise<void>;
+  onArchive?: (workspaceId: string, confirmed: ArchiveConfirmation) => Promise<void>;
   onPresented?: (id: string) => void;
 }
 export function OverlayRoot({

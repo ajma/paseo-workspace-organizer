@@ -11,7 +11,7 @@ const REGISTRY_KEY = "__workspaceOrganizerCopies.v2";
 // Long enough for this computer's daemon to report its host before another host's copy steps in.
 export const LOCAL_COPY_WAIT_MS = 2000;
 
-type ArchiveReader = (id: string) => Promise<ArchiveGit | null>;
+type ArchiveReader = (id: string, options?: { countFiles: boolean }) => Promise<ArchiveGit | null>;
 type Registry = {
   readers?: Map<symbol, ArchiveReader>;
   copies: Map<symbol, string | null>; chosen: string | null | undefined; waited: boolean; timer?: ReturnType<typeof setTimeout>;

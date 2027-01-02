@@ -58,10 +58,10 @@ When you run a dozen agents at once, a flat list of workspaces stops working. **
 
 ### ⚡ Move quickly
 
-<img src="assets/screenshots/archive.png" width="360" alt="The workspace has uncommitted changes and three commits ahead. Cancel or archive anyway.">
+<img src="assets/screenshots/archive.png" width="360" alt="Archiving can discard changes in four files. Cancel or archive anyway.">
 
 - **Back and Forward** through the workspaces you've opened, like a browser: buttons, **⌘← / ⌘→**, your mouse's side buttons, or **⌘[ / ⌘]**, which a setting takes over from Paseo's Previous and Next workspace.
-- **Check before archiving.** See whether the working tree is clean and how many commits are ahead. Confirm on the row or press **⌘⇧⌫** again.
+- **Check before archiving.** Review the changed file count and commits ahead. Choose **Archive anyway** or press **⌘⇧⌫** again only if you’re ready to discard uncommitted changes.
 - **Links open where you work.** PRs and issues open as a Paseo browser tab in the workspace, or in your default browser if you prefer (a setting).
 - **Quick actions** in every row's ⋯ menu: pin, copy the path or branch, archive, or **Edit workspace** to change its name, group, notes, tags and links in one place.
 
@@ -93,7 +93,7 @@ When you run a dozen agents at once, a flat list of workspaces stops working. **
 | **Details** | Hover panel with every field in full · clickable PR and issue links · long-press on phones |
 | **Search** | Text search · ⌘K Command Center results by PR or issue number · filters (status, tags, host, project, PR) with counts · two-level and emoji tags · saved searches |
 | **Navigation** | Back / Forward history with ⌘← / ⌘→, ⌘[ / ⌘] and mouse side buttons · open-workspace outline · Current workspace button that scrolls to it and opens its collapsed groups · links open in a Paseo browser tab or your default browser (setting) |
-| **Actions** | Git check before archive · confirmation and slide-away animation · ⌘⇧⌫ archive shortcut · edit name, group, notes, tags and links · copy path · copy branch · pin above every group |
+| **Actions** | Git check and changed file count · Archive anyway for uncommitted changes · slide-away animation · ⌘⇧⌫ archive shortcut · edit name, group, notes, tags and links · copy path · copy branch · pin above every group |
 | **Toolbar** | Search · Filters · Saved · View · Group · Sort · reorderable chips · ⋯ menu with Groups from (when several hosts run it), button labels toggle and plugin settings · hover hints · two-line layout in narrow sidebars |
 | **Celebrations** | Confetti and a recap when a PR merges · check Git status, open or archive the workspace from the recap · ⌥O / ⌥A shortcuts · verb, emoji, issue recap and confetti settings · preview from ⌘K · desktop and web |
 | **GitHub** | Paseo-detected PRs · automatic PR lookup by branch via `gh` · manual PR and issue links across repositories · bare #numbers looked up in the workspace's repository · issues named in a workspace's title or branch linked automatically · status cached and refreshed |
@@ -122,7 +122,7 @@ Then press the **New group** button (a folder with a plus) in the toolbar and st
 - **Groups, notes, tags, links, saved searches and celebration settings** are stored in Paseo's settings on the installation's host, and every connected client shares them.
 - **Sort, grouping and collapsed groups** are kept per window in the desktop app and on the web (a new window starts from the last ones used), and on the device on a phone.
 - **Title lines, the toolbar layout, sticky headers and where links open** are saved on each device.
-- The plugin **renames a workspace only when you change its name in Edit workspace**, and never changes labels, branches or files.
+- The plugin **renames a workspace only when you change its name in Edit workspace**. Organizing workspaces leaves labels, branches and files alone. Archiving a worktree can delete uncommitted changes.
 - **Removing the plugin** deletes its settings.
 
 ## Good to know

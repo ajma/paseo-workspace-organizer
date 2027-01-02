@@ -38,11 +38,13 @@ On desktop and web, press **⌘⇧⌫** (Ctrl+Shift+Backspace on Windows and Lin
 The archive button, the menu’s **Archive…**, the shortcut and the merge celebration all check the target workspace on its own host. The check works even when you hide Git status in the row.
 
 - **Working tree clean** means Git found no staged, unstaged or untracked changes. Ignored files don’t count.
-- **Uncommitted changes** means there’s work in the checkout. Open the workspace to review it or choose **Archive anyway**.
+- **Uncommitted changes** includes staged, unstaged and untracked files. The organizer shows how many files are affected when the host can count them. **Archive anyway** lets Paseo remove the worktree and permanently discard those changes. Save anything you want to keep first.
 - A clean branch can still have commits **ahead** of its upstream. Counts use local Git references without fetching. The organizer also warns when it can’t determine the upstream or HEAD is detached.
 - **Last reported** is a snapshot from a host without a direct Git check. **Git status unavailable** means the check failed or the folder has no Git status. Both require explicit confirmation.
 
-Git is checked again when you confirm. If the branch, working tree status or number of commits ahead has changed, review the new result and confirm again. The organizer never commits, stashes or pushes your work.
+The organizer checks Git again when you confirm. If the branch, working tree status, changed file count or number of commits ahead has changed, review the new result and confirm again. The organizer never commits, stashes or pushes your work.
+
+On Paseo 0.22 and later, **Archive anyway** can override the uncommitted changes warning only when a direct Git check and Paseo agree on the number of affected files. If the count is missing or different, or there’s another warning such as a running agent or a plugin warning, the workspace stays open. Use Paseo’s default sidebar to review all warnings together.
 
 ## Workspace rows
 
@@ -106,7 +108,7 @@ Changes apply at once, even to confetti already falling, and are shared by every
 
 ## Data and behavior
 
-Group structure, manual ordering, notes, plugin tags and manually entered links are stored in the installation's host settings and shared by its connected clients. The plugin also displays existing workspace labels. It renames a workspace only when you change its name in **Edit workspace**, and never changes labels, branches or files. Collapsed groups, Sort and Group are kept per window: in the desktop app and on the web each window keeps its own through reloads, a new window starts from the last ones used in any window, and two windows never save over each other. On a phone they are saved on the device. Every other sidebar setting is saved on the device, and a window picks up a change made in another window at once. Groups slide open and closed and their chevrons turn. Animations stay still when the system asks for reduced motion. Search temporarily reveals collapsed matching groups.
+Group structure, manual ordering, notes, plugin tags and manually entered links are stored in the installation's host settings and shared by its connected clients. The plugin also displays existing workspace labels. It renames a workspace only when you change its name in **Edit workspace**. Organizing workspaces leaves labels, branches and files alone. [Archiving a worktree](#what-the-git-check-means) can delete uncommitted changes. Collapsed groups, Sort and Group are kept per window: in the desktop app and on the web each window keeps its own through reloads, a new window starts from the last ones used in any window, and two windows never save over each other. On a phone they are saved on the device. Every other sidebar setting is saved on the device, and a window picks up a change made in another window at once. Groups slide open and closed and their chevrons turn. Animations stay still when the system asks for reduced motion. Search temporarily reveals collapsed matching groups.
 
 Settings use Paseo's revision checks. If another client changes the document while you edit, the save fails visibly and retains your draft; close the editor and reload to edit the latest version. Data survives plugin reloads and daemon restarts. Removing the plugin deletes its settings, following Paseo's settings lifecycle.
 
