@@ -12,11 +12,12 @@ import { pascal } from "./lucide";
 import { blend, raise } from "../shared/group-colors";
 import { CardHoverProvider, Tip, useCardHover, useCardHoverControls } from "./tooltip";
 import { useDragging } from "./drag";
+import { useCloseOnLeave, useDismiss } from "./dismiss";
 import type { CheckGit } from "../shared/archive";
 import { useArchiveCheck } from "./archive-check";
 import { Glow, Pulse, Spin } from "./motion";
 import { font } from "./typography";
-import { canFloat, showFloatingPanel, useRowVisible, type PanelLine } from "./web";
+import { canFloat, canHover, showFloatingPanel, useRowVisible, type PanelLine } from "./web";
 
 export { displayPath, statusColor, type CardLink, type CardModel } from "./card-fields";
 
@@ -30,7 +31,7 @@ const LINE_INSET = 2;
 // What the hover buttons and ⋯ menu can do for a live workspace. The settings preview passes none.
 export type CardActions = {
   setInspecting?: (open: boolean) => void; checkGit: CheckGit; onArchive: () => void; pinned: boolean; onTogglePin?: () => void;
-  onEdit?: () => void; onRename?: () => void; onCopyPath?: () => void; onCopyBranch?: () => void;
+  onEdit?: () => void; onCopyPath?: () => void; onCopyBranch?: () => void;
 };
 
 // React Native Web reports hover in Pressable's style callback; React Native's types do not include it.
@@ -114,7 +115,7 @@ export function WorkspaceCardView({ theme, model, fields, labelLimit, titleLines
   const dragging = useDragging() !== null;
   const hover = dragging ? { ...pointer, open: false, pointerInside: false } : pointer;
   const [menuOpen, setMenuOpen] = useState(false);
-  useEffect(() => { if (!hover.pointerInside) setMenuOpen(false); }, [hover.pointerInside]);
+  useEffect(() => { if (dragging) setMenuOpen(false); }, [dragging]);
   const archive = useArchiveCheck({
     checkGit: () => actions?.checkGit() ?? Promise.resolve(null), onArchive: () => actions?.onArchive(),
   });
@@ -126,7 +127,14 @@ export function WorkspaceCardView({ theme, model, fields, labelLimit, titleLines
     setInspecting(true);
     return () => setInspecting(false);
   }, [inspecting, setInspecting]);
-  const showActions = actions && !archive.active && (hover.pointerInside || menuOpen);
+  // Without hover the ⋯ button always shows, and its menu opens within the row: Android ignores touches outside a parent.
+  const touch = !canHover();
+  const showActions = actions && !touch && !archive.active && (hover.pointerInside || menuOpen);
+  const dismissMenu = useDismiss(menuOpen, () => setMenuOpen(false));
+  useCloseOnLeave(menuOpen && !touch, hover.pointerInside, () => setMenuOpen(false));
+  const pin = actions?.pinned ? <View accessibilityLabel="Pinned" style={{ height: 20, justifyContent: "center" }}>
+    <Icon name="Pin" size={font.sm} color={muted} />
+  </View> : null;
 
   // Every detail, one field per line, in the same pieces and colors as the row.
   const detailLines = () => {
@@ -200,20 +208,26 @@ export function WorkspaceCardView({ theme, model, fields, labelLimit, titleLines
           {/* The icon sits inline at the start of the title, so a title on two lines wraps under it. */}
           <Text numberOfLines={titleLines === "all" ? undefined : Number(titleLines)}
             // Lines after the first sit 2px in from the icon's edge; the icon is pulled back so the first line doesn't move.
-            style={{ color: theme.colors.foreground, fontSize: font.md, lineHeight: 20, fontWeight: active ? "600" : "400", paddingLeft: LINE_INSET }}>
+            style={{ color: theme.colors.foreground, fontSize: font.md, lineHeight: 20, paddingLeft: LINE_INSET }}>
             <View style={{ width: 18, height: 20, marginLeft: -LINE_INSET, marginRight: 5, alignItems: "center", justifyContent: "center", verticalAlign: "top" } as object}>
               {leading}
             </View>{model.title}</Text>
         </Tip>
+        {/* The hover buttons cover this end of the line, so the pin moves in with them. */}
+        {showActions ? null : pin}
         {has("lastActivity") && model.lastActivity ? <Tip onPress={onOpen}>
           <Text accessibilityLabel={`Last activity ${model.lastActivity}`} style={{ color: muted, fontSize: metaFont, lineHeight: 20 }}>{model.lastActivity}</Text>
         </Tip> : null}
         {/* The buttons float over the end of the title line instead of taking space in it, so showing them never
             narrows the title (which could wrap it onto another line) or changes the row's height. */}
         {/* Above the title, which spans the line, so presses reach the buttons. */}
-        {showActions ? <View style={{ position: "absolute", right: 0, top: 0, height: 20, flexDirection: "row", alignItems: "center", gap: 4,
+        {showActions ? <View {...dismissMenu} style={{ position: "absolute", right: 0, top: 0, height: 20, flexDirection: "row", alignItems: "center", gap: 4,
           paddingLeft: 6, zIndex: 10, backgroundColor: active ? raised(theme.colors.surface2) : raised(theme.colors.surface1) }}>
+          {pin}
           <IconButton theme={theme} icon="Archive" label="Archive workspace" onPress={archive.press} />
+          <IconButton theme={theme} icon="EllipsisVertical" label="Workspace actions" onPress={() => setMenuOpen((value) => !value)} />
+        </View> : null}
+        {actions && touch && !archive.active ? <View {...dismissMenu}>
           <IconButton theme={theme} icon="EllipsisVertical" label="Workspace actions" onPress={() => setMenuOpen((value) => !value)} />
         </View> : null}
       </View>
@@ -261,22 +275,28 @@ export function WorkspaceCardView({ theme, model, fields, labelLimit, titleLines
       </Tip> : null}
       {children}
     {/* The menu and its items count as the row for hover, so moving onto them keeps the menu open. */}
-    {actions && menuOpen ? <Pressable accessibilityRole="menu" accessibilityLabel="Workspace actions menu"
+    {actions && menuOpen ? <Pressable {...dismissMenu} accessibilityRole="menu" accessibilityLabel="Workspace actions menu"
       onHoverIn={() => hover.touch(true)} onHoverOut={() => hover.touch(false)}
-      style={{ position: "absolute", top: 30, right: 6,
+      style={{ ...(touch ? { alignSelf: "flex-end", marginTop: 4 } : { position: "absolute", top: 30, right: 6 }),
       zIndex: 30, minWidth: 170, padding: 4, borderRadius: 8, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface1,
       shadowColor: "#000", shadowOpacity: 0.3, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 8, cursor: "auto" } as object}>
-      {[actions.onEdit ? ["Edit details", actions.onEdit] as const : null,
-        actions.onRename ? ["Rename…", actions.onRename] as const : null,
-        actions.onCopyPath ? ["Copy path", actions.onCopyPath] as const : null,
-        actions.onCopyBranch ? ["Copy branch name", actions.onCopyBranch] as const : null,
-        actions.onTogglePin ? [actions.pinned ? "Unpin" : "Pin to top", actions.onTogglePin] as const : null,
-        ["Archive…", archive.press] as const].filter((item) => item !== null).map(([label, run]) =>
-        <Pressable key={label} accessibilityRole="menuitem" accessibilityLabel={label} onPress={() => { setMenuOpen(false); run(); }}
+      {/* What changes the workspace, then what copies from it, then archiving, with a line between them. */}
+      {[
+        [actions.onEdit ? ["Edit workspace", actions.onEdit] as const : null,
+          actions.onTogglePin ? [actions.pinned ? "Unpin" : "Pin to top", actions.onTogglePin] as const : null],
+        [actions.onCopyPath ? ["Copy path", actions.onCopyPath] as const : null,
+          actions.onCopyBranch ? ["Copy branch name", actions.onCopyBranch] as const : null],
+        [["Archive…", archive.press] as const],
+      ].map((section) => section.filter((item) => item !== null)).filter((section) => section.length).map((section, index) => <View key={section[0][0]}>
+        {index ? <View style={{ height: 1, backgroundColor: theme.colors.border, marginVertical: 4 }} /> : null}
+        {section.map(([label, run]) => <Pressable key={label} accessibilityRole="menuitem" accessibilityLabel={label}
+          // The pressed item goes away without reporting the pointer leaving it, so the row forgets the hover here.
+          onPress={() => { setMenuOpen(false); hover.touch(false); run(); }}
           onHoverIn={() => hover.touch(true)} onHoverOut={() => hover.touch(false)}
           style={(state) => ({ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 6, backgroundColor: isHovered(state) ? theme.colors.surface2 : "transparent" })}>
-          <Text style={{ color: label === "Archive…" ? theme.colors.statusDanger : theme.colors.foreground, fontSize: font.sm }}>{label}</Text>
+          <Text style={{ color: theme.colors.foreground, fontSize: font.sm }}>{label}</Text>
         </Pressable>)}
+      </View>)}
     </Pressable> : null}
     {hover.open && !archive.active && !floating ? (() => {
       // Phones have no hover or room beside the row, so a long press shows the details below the row instead.
@@ -293,22 +313,19 @@ export function WorkspaceCardView({ theme, model, fields, labelLimit, titleLines
         {notes ? <Text style={{ color: muted, fontSize: metaFont }}>{notes}</Text> : null}
       </View>;
     })() : null}
-    {/* The open workspace: an accent bar along its left edge, with a bold title and a raised background. */}
     {/* Over the content rather than under it, so the hover buttons' solid backdrop takes the tint too; below the menu. */}
     {running ? <Glow color={color} radius={8} dark={isDarkSurface(theme.colors.surface0)} on={visible} /> : null}
     {/* A running, waiting or failed workspace: a bar in its status color down the left edge, tall enough to read the
-        color at a glance. It takes the open row's place there; that row still has its raised background and bold title. */}
+        color at a glance. */}
     {badge ? <View testID="status-bar" pointerEvents="none" style={{ position: "absolute", left: 0, top: 6, bottom: 6, width: 3 }}>
       <Pulse on={running && visible} style={{ flex: 1 }}>
         <View testID="status-bar-fill" style={{ flex: 1, borderRadius: 2, backgroundColor: color }} />
       </Pulse>
     </View> : null}
-    {/* The open workspace is also outlined all round, so it stays easy to find whatever its status bar shows. Drawn over
-        the row rather than as its border, so opening a workspace never shifts its content. */}
+    {/* The open workspace is outlined, on a raised background. Drawn over the row rather than as its border, so opening a
+        workspace never shifts its content. */}
     {active ? <View testID="active-outline" pointerEvents="none" style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0,
       borderRadius: 8, borderWidth: 1, borderColor: theme.colors.accent, zIndex: 16 }} /> : null}
-    {active && !badge ? <View testID="active-marker" pointerEvents="none" style={{ position: "absolute", left: 0, top: 6, bottom: 6, width: 3, borderRadius: 2,
-      backgroundColor: theme.colors.accent }} /> : null}
     {/* Where a dragged workspace would land: a line above or below this row. */}
     {dropLine ? <View testID="drop-line" pointerEvents="none" style={{ position: "absolute", left: 6, right: 6, height: 2, borderRadius: 1,
       backgroundColor: theme.colors.accent, ...(dropLine === "before" ? { top: -2 } : { bottom: -2 }) }} /> : null}

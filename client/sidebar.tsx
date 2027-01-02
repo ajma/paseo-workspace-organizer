@@ -8,8 +8,8 @@ import { descendants, preferences, dissolveGroup, emptyDetails, matchesSearch, m
   type Group, type Organization } from "../shared/organization";
 import { compareProjects, NO_PROJECT, prBucket, prBuckets, projectBucket, type GroupBy } from "../shared/grouping";
 import { useDragDrop, useDragging, useTargetGroup, type DragPayload, type DropPosition } from "./drag";
-import { Button, ErrorText, type Theme } from "./controls";
-import { GroupEditor, groupPath, RenameEditor, WorkspaceEditor, type Save } from "./editors";
+import { Button, ConfirmRemoval, ErrorText, type Theme } from "./controls";
+import { GroupEditor, groupPath, removeGroupMessage, WorkspaceEditor, type Save } from "./editors";
 import { useWorkspaceIndex, type WorkspaceIndex } from "./workspace-index";
 import type { IndexEvent } from "../shared/workspace-index";
 import { exactTag, facetKeys, filtersSchema, hasFilters, matchesFilters, prFilters, statuses, tagName, type FilterOptionIds } from "../shared/search";
@@ -35,12 +35,13 @@ import { useLiveGit } from "./live-git";
 import { checkWorkspaceGit } from "./archive-check";
 import { archiveWorkspace, useArchiveShortcut, useRowArchiver } from "./archive-shortcut";
 import { Leaving } from "./motion";
+import { dismissRootProps, useCloseOnLeave, useDismiss } from "./dismiss";
 import { GROUP_HEADER, stickyTop, SUBGROUP_HEADER } from "../shared/group-header";
 import { blend, groupTint, type GroupColorFill } from "../shared/group-colors";
 import { JumpToActiveButton, useJumpToActive } from "./jump-to-active";
 import { collapsedAround, groupChain } from "../shared/jump-to-active";
 import { Collapsible, TurningChevron } from "./collapsible";
-import { backgroundBehind, historyShortcutLabel, hostBadge, isElectron, onHistoryInput, readHostAppearance, readLocalHostIds } from "./web";
+import { backgroundBehind, canHover, historyShortcutLabel, hostBadge, isElectron, onHistoryInput, readHostAppearance, readLocalHostIds } from "./web";
 import { useDevicePreferencesSync, useWindowView } from "./window-view";
 import { detectedStatus, workspaceEntry } from "../shared/workspace-entry";
 import type { PluginWorkspaceSnapshot } from "@getpaseo/plugin";
@@ -65,8 +66,8 @@ function useNow(intervalMs: number) {
 type ReadySettings = Extract<ReturnType<typeof useSettings<typeof organization.schema>>, { status: "ready" }>;
 type ResolveLinks = (input: { hostId: string; workspaceId: string; numbers: number[] }) =>
   Promise<{ links: GithubLink[]; errors: string[] }>;
-type Editor = { kind: "group"; group?: Group; parentId: string | null } | { kind: "workspace"; key: string; title: string }
-  | { kind: "rename"; reference: WorkspaceRef; title: string; defaultName: string } | null;
+type Editor = { kind: "group"; group?: Group; parentId: string | null }
+  | { kind: "workspace"; reference: WorkspaceRef; title: string; defaultName: string } | null;
 
 type CardConfig = { fields: ReadonlySet<CardField>; labelLimit: LabelLimit; titleLines: TitleLines };
 type WorkspaceDrag = Extract<DragPayload, { kind: "workspace" }>;
@@ -103,8 +104,9 @@ const WorkspaceRow = memo(function WorkspaceRow({ reference, theme, navigation, 
   const toast = useToast();
   const [error, setError] = useState<string | null>(null);
   const key = reference.key;
+  const pinned = Boolean(workspace?.pinnedAt);
   const dnd = useDragDrop({
-    payload: (ownGroups || manual) && !busy ? { kind: "workspace", key, bucket } : null,
+    payload: (ownGroups || manual) && !busy ? { kind: "workspace", key, bucket, pinned } : null,
     label: workspace?.title ?? workspace?.name ?? "Workspace",
     group: bucket,
     // Manual sort allows positioning before or after a row. Other sorts only move a workspace into a different group.
@@ -112,7 +114,8 @@ const WorkspaceRow = memo(function WorkspaceRow({ reference, theme, navigation, 
       if (payload.kind !== "workspace" || payload.key === key || busy) return null;
       const sameGroup = payload.bucket === bucket;
       if (!ownGroups && !sameGroup) return null;
-      if (!manual) return sameGroup ? null : "inside";
+      // Pinned workspaces stay above the rest, so there's no spot to drop one among the others, or another among them.
+      if (!manual || payload.pinned !== pinned) return sameGroup ? null : ownGroups ? "inside" : null;
       return ratio < 0.5 ? "before" : "after";
     },
     onDrop: (payload, position) => {
@@ -153,11 +156,10 @@ const WorkspaceRow = memo(function WorkspaceRow({ reference, theme, navigation, 
     onOpen={() => navigation.openWorkspace(reference)}
     actions={{
       setInspecting, checkGit: () => checkWorkspaceGit(reference), onArchive: archive,
-      onEdit: () => setEditor({ kind: "workspace", key, title }),
-      onRename: () => setEditor({ kind: "rename", reference, title, defaultName: workspace.name }),
+      onEdit: () => setEditor({ kind: "workspace", reference, title, defaultName: workspace.name }),
       onCopyPath: workspace.directory ? () => void copyText(workspace.directory).then(() => toast.show("Path copied")) : undefined,
       onCopyBranch: branch ? () => void copyText(branch).then(() => toast.show("Branch name copied")) : undefined,
-      pinned: Boolean(workspace.pinnedAt),
+      pinned,
       onTogglePin: () => {
         try {
           void getPaseoClient(reference.hostId).workspaces.ref(reference.id).setPinned(!workspace.pinnedAt)
@@ -225,8 +227,8 @@ export function OrganizerSidebar(props: PluginSidebarViewProps & { index: Worksp
   const card = useMemo(() => effectiveCard(cardValues ?? defaultCardSettings(), props.layout.compact, titleLines),
     [cardValues, props.layout.compact, titleLines]);
   if (settings.status !== "ready") return <View style={{ padding: 12, gap: 8 }}>
-    <Text style={{ color: props.theme.colors.foregroundMuted, fontSize: font.md }}>{settings.status === "loading" ? "Loading workspace organization…" : settings.error}</Text>
-    {settings.status !== "loading" ? <Button theme={props.theme} label="Retry loading organization" onPress={() => void settings.reload()} /> : null}
+    <Text style={{ color: props.theme.colors.foregroundMuted, fontSize: font.md }}>{settings.status === "loading" ? "Loading workspaces…" : settings.error}</Text>
+    {settings.status !== "loading" ? <Button theme={props.theme} label="Try again" onPress={() => void settings.reload()} /> : null}
   </View>;
   const cardMode = { ready: cardSettings.status === "ready" && !cardSettings.saving,
     value: cardSettings.status === "ready" ? cardSettings.values.mode : "custom" as CardMode,
@@ -495,7 +497,7 @@ function WorkspaceTree({ theme, navigation, active, layout, settings, runtime, c
   const groupMenu = (group: Group) => busy ? [] : [
     { label: "Edit group", run: () => setEditor({ kind: "group", group, parentId: group.parentId }) },
     { label: "Add subgroup…", run: () => setEditor({ kind: "group", parentId: group.id }) },
-    { label: "Remove group", run: () => commit(dissolveGroup(value, group.id)) },
+    { label: "Remove group…", confirm: { message: removeGroupMessage(group.name), action: "Remove group" }, run: () => commit(dissolveGroup(value, group.id)) },
   ];
   // `tints`: the tints of colored groups around this one that cover their whole group, outermost first.
   function renderGroups(parentId: string | null, depth = 0, tints: readonly string[] = []) {
@@ -646,9 +648,8 @@ function WorkspaceTree({ theme, navigation, active, layout, settings, runtime, c
   // No background of its own: the sidebar shows Paseo's sidebar color behind it.
   // Bare PR or issue numbers are looked up by this daemon in the workspace's own repository, which it finds from the
   // workspace's git remote. Another host's workspace can't be checked here, so it takes full URLs only.
-  const resolverFor = (key: string) => {
+  const resolverFor = ({ hostId, id: workspaceId }: WorkspaceRef) => {
     if (!resolveLinks) return undefined;
-    const [hostId, workspaceId] = JSON.parse(key) as [string, string];
     return (numbers: number[]) => resolveLinks({ hostId, workspaceId, numbers });
   };
   // The group and workspace editors float over the list below the toolbar, so they show wherever the list is scrolled.
@@ -656,27 +657,24 @@ function WorkspaceTree({ theme, navigation, active, layout, settings, runtime, c
     ? { title: editor.group ? "Edit group" : "New group", element: <GroupEditor key={`group-editor:${editor.group?.id ?? `new-${editor.parentId}`}`} theme={theme} value={value}
       revision={settings.revision} group={editor.group} parentId={editor.parentId} save={save} close={closeEditor} saving={settings.saving} saveError={settings.saveError} /> }
     : editor?.kind === "workspace"
-      ? { title: `Organize ${editor.title}`, element: <WorkspaceEditor key={`workspace-editor:${editor.key}`} theme={theme} title={editor.title} workspaceKey={editor.key}
-        value={value} revision={settings.revision} save={save} close={closeEditor} saving={settings.saving} saveError={settings.saveError} resolveNumbers={resolverFor(editor.key)}
-        {...(() => { const [hostId, id] = JSON.parse(editor.key) as [string, string];
-          return { detected: entryFor(hostId, id)?.links ?? [], statuses: githubFor(hostId, id) }; })()} /> }
-      : editor?.kind === "rename"
-        ? { title: "Rename workspace", element: <RenameEditor key={`rename:${editor.reference.key}`} theme={theme} reference={editor.reference}
-          title={editor.title} defaultName={editor.defaultName} close={closeEditor} /> }
-        : null;
+      ? { title: "Edit workspace", element: <WorkspaceEditor key={`workspace-editor:${editor.reference.key}`} theme={theme} reference={editor.reference}
+        title={editor.title} defaultName={editor.defaultName} value={value} revision={settings.revision} save={save} close={closeEditor}
+        saving={settings.saving} saveError={settings.saveError} resolveNumbers={resolverFor(editor.reference)}
+        detected={entryFor(editor.reference.hostId, editor.reference.id)?.links ?? []} statuses={githubFor(editor.reference.hostId, editor.reference.id)} /> }
+      : null;
   // Kept while the popover fades out after closing.
   if (editorPopover) lastEditor.current = editorPopover;
   const editorMaxHeight = treeHeight && toolbarHeight ? Math.max(160, treeHeight - toolbarHeight - 12) : undefined;
-  return <View ref={(node) => { if (node && !listBackground) setListBackground(backgroundBehind(node)); }} style={{ flex: 1, minHeight: 0 }}
+  return <View ref={(node) => { if (node && !listBackground) setListBackground(backgroundBehind(node)); }} {...dismissRootProps()} style={{ flex: 1, minHeight: 0 }}
     onLayout={(event) => setTreeHeight(Math.round(event.nativeEvent.layout.height))}>
     <View onLayout={(event) => setToolbarHeight(Math.round(event.nativeEvent.layout.height))} style={{ padding: 8, gap: 7, zIndex: 10, position: "relative" }}>
       <SearchToolbar theme={theme} criteria={{ query, filters }} onChange={(next) => { setQuery(next.query); setFilters(next.filters); }}
         tags={tagOptions}
         hosts={hosts.map((host) => ({ id: host.serverId, label: host.label }))}
         projects={projectOptions} filterCountsQuery={filterCountsQuery} labelColors={labelColors}
-        value={value} revision={settings.revision} save={save} disabled={busy} onReload={() => void settings.reload()}
+        value={value} revision={settings.revision} save={save} disabled={busy} saveFailed={Boolean(settings.saveError)} onReload={() => void settings.reload()}
         sort={sort} onSortChange={setSort} sortDisabled={!canSort}
-        groupBy={groupBy} onGroupByChange={setGroupBy} onNewGroup={busy ? undefined : () => { setGroupBy("groups"); setEditor({ kind: "group", parentId: null }); }}
+        groupBy={groupBy} onGroupByChange={setGroupBy} newGroup={{ disabled: busy, onPress: () => { setGroupBy("groups"); setEditor({ kind: "group", parentId: null }); } }}
         view={cardMode} openCardSettings={openCardSettings} toolbar={toolbar} hostChoice={hostChoice}
         history={{ back: nav.back ? navTitles.get(nav.back.key) ?? "previous workspace" : null,
           forward: nav.forward ? navTitles.get(nav.forward.key) ?? "next workspace" : null, goBack: nav.goBack, goForward: nav.goForward,
@@ -694,7 +692,7 @@ function WorkspaceTree({ theme, navigation, active, layout, settings, runtime, c
     </View>
     {(() => {
       const empty = !hasRows ? <Text key="empty" style={{ color: theme.colors.foregroundMuted, fontSize: font.md, padding: 16 }}>
-        {filtering ? "No workspaces match. Adjust the search text or filters." : "No active workspaces. Create one with Paseo’s New workspace action."}
+        {filtering ? "No matching workspaces" : "No active workspaces"}
       </Text> : null;
       const contentStyle = { paddingHorizontal: layout.compact ? 4 : 6, paddingBottom: 20 };
       if (nativeSticky) {
@@ -733,10 +731,13 @@ const UNGROUPED = "__ungrouped";
 type DragSpec = { payload: DragPayload | null; decide?: (payload: DragPayload, ratio: number) => DropPosition | null;
   onDrop?: (payload: DragPayload, position: DropPosition) => void; group?: string };
 
+// An item with `confirm` asks in the menu before it runs.
+type GroupMenuItem = { label: string; run: () => void; confirm?: { message: string; action: string } };
+
 // A group's header: its chevron, name and count; a ⋯ menu for your own groups; and drag and drop.
 function GroupHeader({ theme, title, count, open, animate, canCollapse, onToggle, leading, drag, menu = [], sticky, tint, subgroup = false }: {
   theme: Theme; title: string; count: number; open: boolean; animate: boolean; canCollapse: boolean; onToggle?: () => void;
-  leading?: ReactNode; drag?: DragSpec; menu?: { label: string; run: () => void }[];
+  leading?: ReactNode; drag?: DragSpec; menu?: GroupMenuItem[];
   // Pinned this far from the top of the list while its group scrolls beneath it, over the list's own background.
   sticky?: { top: number; background: string };
   // A colored group's tint, laid over whatever background the header has.
@@ -748,16 +749,22 @@ function GroupHeader({ theme, title, count, open, animate, canCollapse, onToggle
   const dnd = useDragDrop({ payload: drag?.payload ?? null, decide: drag?.decide, onDrop: drag?.onDrop, group: drag?.group, label: title });
   const [hovered, setHovered] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [asking, setAsking] = useState<GroupMenuItem | null>(null);
+  const closeMenu = () => { setMenuOpen(false); setAsking(null); };
+  const dismissMenu = useDismiss(menuOpen, closeMenu);
+  const touch = !canHover();
   const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (leaveTimer.current) clearTimeout(leaveTimer.current); }, []);
+  // A question stays until it's answered or dismissed.
+  useCloseOnLeave(menuOpen && !asking && !touch, hovered, closeMenu);
   // The header and its ⋯ button hand hover to each other, so a short grace keeps the button while moving between them.
   const presence = (inside: boolean) => {
     if (leaveTimer.current) clearTimeout(leaveTimer.current);
     if (inside) setHovered(true);
-    else leaveTimer.current = setTimeout(() => { setHovered(false); setMenuOpen(false); }, 150);
+    else leaveTimer.current = setTimeout(() => setHovered(false), 150);
   };
   const muted = theme.colors.foregroundMuted;
-  const showMenu = menu.length > 0 && (Platform.OS !== "web" || hovered || menuOpen);
+  const showMenu = menu.length > 0 && (touch || hovered || menuOpen);
   // The web pins the header with CSS; on phones the scroll list pins it, and the header only needs its background.
   const cssSticky = sticky && Platform.OS === "web";
   return <View ref={dnd.ref} style={{ position: cssSticky ? "sticky" : "relative", top: cssSticky ? sticky.top : undefined, zIndex: cssSticky ? 4 : 2,
@@ -777,18 +784,25 @@ function GroupHeader({ theme, title, count, open, animate, canCollapse, onToggle
           <Text numberOfLines={1} style={{ color: muted, fontWeight: "600", fontSize: font.sm, flex: 1 }}>{title}</Text>
           <Text style={{ color: muted, fontSize: font.xs }}>{count}</Text>
         </Pressable>
-      {showMenu ? <Pressable accessibilityRole="button" accessibilityLabel={`${title} group actions`} onPress={() => setMenuOpen(!menuOpen)}
+      {showMenu ? <View {...dismissMenu}><Pressable accessibilityRole="button" accessibilityLabel={`${title} group actions`} onPress={() => { if (menuOpen) closeMenu(); else setMenuOpen(true); }}
         onHoverIn={() => presence(true)} onHoverOut={() => presence(false)} style={{ padding: 4, borderRadius: 4 }}>
         <Icon name="Ellipsis" size={font.md} color={muted} />
-      </Pressable> : null}
+      </Pressable></View> : null}
     </View>
-    {menuOpen ? <View accessibilityRole="menu" style={{ position: "absolute", top: "100%", right: 6, zIndex: 30, minWidth: 170, padding: 4,
+    {menuOpen ? <View {...dismissMenu} accessibilityRole={asking ? undefined : "menu"} style={{
+      // Within the header on phones, as Android ignores touches outside a parent.
+      ...(touch ? { alignSelf: "flex-end", marginTop: 4 } : { position: "absolute", top: "100%", right: 6 }), zIndex: 30, minWidth: 170, maxWidth: 240, padding: 4,
       borderRadius: 8, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface1,
       shadowColor: "#000", shadowOpacity: 0.3, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 8 }}>
-      {menu.map((item) => <Pressable key={item.label} accessibilityRole="menuitem" accessibilityLabel={item.label}
-        onPress={() => { setMenuOpen(false); item.run(); }} onHoverIn={() => presence(true)} onHoverOut={() => presence(false)}
+      {asking?.confirm ? <View style={{ padding: 8 }}><ConfirmRemoval theme={theme} {...asking.confirm} onCancel={closeMenu}
+        onConfirm={() => { closeMenu(); asking.run(); }} /></View>
+        : menu.map((item) => <Pressable key={item.label} accessibilityRole="menuitem" accessibilityLabel={item.label}
+        onPress={() => {
+          // The pressed item goes away without reporting the pointer leaving it, so the header forgets the hover here.
+          if (item.confirm) { setHovered(false); setAsking(item); return; }
+          closeMenu(); item.run(); }} onHoverIn={() => presence(true)} onHoverOut={() => presence(false)}
         style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 6 }}>
-        <Text style={{ color: item.label === "Remove group" ? theme.colors.statusDanger : theme.colors.foreground, fontSize: font.sm }}>{item.label}</Text>
+        <Text style={{ color: theme.colors.foreground, fontSize: font.sm }}>{item.label}</Text>
       </Pressable>)}
     </View> : null}
     {dnd.position === "before" || dnd.position === "after" ? <View testID="drop-line" pointerEvents="none" style={{ position: "absolute", left: 6, right: 6, height: 2,

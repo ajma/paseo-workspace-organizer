@@ -19,6 +19,7 @@ import {
   type CelebrationSettings,
 } from "../../shared/celebration/settings";
 import type { PresentationStore } from "./presentation";
+import { useReduceMotion } from "../motion";
 
 const capitalize = (value: string) => value[0].toUpperCase() + value.slice(1);
 const choices = <Value extends string>(values: readonly Value[]) =>
@@ -41,6 +42,7 @@ export function SettingsScreen({
   onPreview,
 }: PluginSurfaceProps & { presentation: PresentationStore; onPreview: () => void }) {
   const settings = useSettingsBridge(presentation);
+  const reduceMotion = useReduceMotion();
   if (settings.status !== "ready") {
     const message =
       settings.status === "loading" ? "Loading settings…" : `Settings unavailable: ${settings.error}`;
@@ -55,8 +57,7 @@ export function SettingsScreen({
       <SettingsSection title="Celebration">
         <SettingsCard>
           <SettingsSwitch
-            label="Celebrate merged work"
-            hint="Show a celebration when a workspace’s pull request merges."
+            label="Celebrate merged pull requests"
             value={values.enabled}
             disabled={saving}
             onValueChange={(value) => set("enabled", value)}
@@ -81,53 +82,47 @@ export function SettingsScreen({
           />
           <SettingsSwitch
             label="Show linked issues"
-            hint="Include summaries of the issues the pull request closes."
             value={values.showIssues}
             disabled={saving}
             onValueChange={(value) => set("showIssues", value)}
           />
+          <SettingsAction label="Preview merge celebration" actionLabel="Preview" onPress={onPreview} />
         </SettingsCard>
       </SettingsSection>
       <SettingsSection title="Confetti">
         <SettingsCard>
           <SettingsSwitch
             label="Show confetti"
-            hint="Reduced motion always hides confetti."
+            hint={reduceMotion ? "Hidden while your system asks for reduced motion." : undefined}
             value={values.confetti}
             disabled={saving}
             onValueChange={(value) => set("confetti", value)}
           />
-          <SettingsSelect
-            label="Size"
-            value={values.confettiSize}
-            options={choices(keysOf(SIZES))}
-            disabled={saving || !values.confetti}
-            onValueChange={(value) => set("confettiSize", value)}
-          />
-          <SettingsSelect
-            label="Speed"
-            value={values.confettiSpeed}
-            options={choices(keysOf(SPEEDS))}
-            disabled={saving || !values.confetti}
-            onValueChange={(value) => set("confettiSpeed", value)}
-          />
-          <SettingsSelect
-            label="Amount"
-            value={values.confettiAmount}
-            options={choices(keysOf(AMOUNTS))}
-            disabled={saving || !values.confetti}
-            onValueChange={(value) => set("confettiAmount", value)}
-          />
-        </SettingsCard>
-      </SettingsSection>
-      <SettingsSection title="Try it">
-        <SettingsCard>
-          <SettingsAction
-            label="Preview merge celebration"
-            hint="Nothing is archived and GitHub is not called."
-            actionLabel="Preview"
-            onPress={onPreview}
-          />
+          {values.confetti ? (
+            <>
+              <SettingsSelect
+                label="Size"
+                value={values.confettiSize}
+                options={choices(keysOf(SIZES))}
+                disabled={saving}
+                onValueChange={(value) => set("confettiSize", value)}
+              />
+              <SettingsSelect
+                label="Speed"
+                value={values.confettiSpeed}
+                options={choices(keysOf(SPEEDS))}
+                disabled={saving}
+                onValueChange={(value) => set("confettiSpeed", value)}
+              />
+              <SettingsSelect
+                label="Amount"
+                value={values.confettiAmount}
+                options={choices(keysOf(AMOUNTS))}
+                disabled={saving}
+                onValueChange={(value) => set("confettiAmount", value)}
+              />
+            </>
+          ) : null}
         </SettingsCard>
       </SettingsSection>
       {settings.saveError ? (

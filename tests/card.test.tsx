@@ -1,4 +1,5 @@
 import { expect, it, vi } from "vitest";
+import { MENU_LEAVE_MS } from "../client/dismiss";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Text } from "react-native";
 import { WorkspaceCardView, displayPath } from "../client/card";
@@ -20,7 +21,7 @@ it("draws every field of the Full card", () => {
   expect(screen.getByText("better-paseo › tasks-board")).toBeTruthy();
   expect(screen.getByText("ICON")).toBeTruthy();
   expect(screen.getByLabelText("Agent").textContent).toBe("GPT-5.5 CodexMedium");
-  expect(screen.getByLabelText("Branch").textContent).toBe("feat/tasks-board↑3↓0");
+  expect(screen.getByLabelText("Branch").textContent).toBe("feat/tasks-board↑3");
   expect(screen.getByLabelText("Uncommitted changes")).toBeTruthy();
   expect(screen.getByLabelText("Folder").textContent).toBe("~/code/better-paseo/.worktrees/tasks-board");
   expect(screen.getAllByLabelText(/^Label /).map((chip) => chip.textContent)).toEqual(["frontend", "p1", "board"]);
@@ -92,7 +93,7 @@ it("shows the host beside a server icon after the project", () => {
 });
 
 it("shows archive and ⋯ while the pointer is on the card; archive asks for a second press; the menu runs actions", async () => {
-  const actions = { checkGit: checkClean, onArchive: vi.fn(), onEdit: vi.fn(), onRename: vi.fn(), onCopyPath: vi.fn(), onCopyBranch: vi.fn(), onTogglePin: vi.fn(), pinned: false };
+  const actions = { checkGit: checkClean, onArchive: vi.fn(), onEdit: vi.fn(), onCopyPath: vi.fn(), onCopyBranch: vi.fn(), onTogglePin: vi.fn(), pinned: false };
   const onOpen = vi.fn();
   render(<WorkspaceCardView theme={theme} model={sampleCard(Date.now())} fields={new Set(cardFields)} labelLimit="all" titleLines="2" onOpen={onOpen} actions={actions} />);
   const card = screen.getByLabelText("Branch").closest('[data-testid="workspace-row"]') as HTMLElement;
@@ -104,12 +105,12 @@ it("shows archive and ⋯ while the pointer is on the card; archive asks for a s
   await waitFor(() => expect(actions.onArchive).toHaveBeenCalledTimes(1));
   expect(onOpen).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Workspace actions" }));
-  expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Edit details", "Rename…", "Copy path", "Copy branch name", "Pin to top", "Archive…"]);
+  expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Edit workspace", "Pin to top", "Copy path", "Copy branch name", "Archive…"]);
   fireEvent.click(screen.getByRole("menuitem", { name: "Copy branch name" }));
   expect(actions.onCopyBranch).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole("button", { name: "Workspace actions" }));
-  fireEvent.click(screen.getByRole("menuitem", { name: "Rename…" }));
-  expect(actions.onRename).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Edit workspace" }));
+  expect(actions.onEdit).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole("menu")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Workspace actions" }));
   fireEvent.click(screen.getByRole("menuitem", { name: "Pin to top" }));
@@ -149,8 +150,10 @@ it("hides the buttons when the pointer leaves, and shows none without actions", 
   fireEvent.click(screen.getByRole("button", { name: "Workspace actions" }));
   expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Unpin", "Archive…"]);
   fireEvent.pointerLeave(card, { pointerType: "mouse" });
-  // A short grace period lets the pointer move between the card's parts without the buttons flickering.
+  // The menu waits for the pointer to come back before it closes, taking the buttons with it.
   act(() => { vi.advanceTimersByTime(200); });
+  expect(screen.getByRole("menu")).toBeTruthy();
+  act(() => { vi.advanceTimersByTime(MENU_LEAVE_MS); });
   expect(screen.queryByRole("button", { name: "Workspace actions" })).toBeNull();
   expect(screen.queryByRole("menu")).toBeNull();
   view.unmount();
@@ -221,7 +224,7 @@ it("tints the whole row of a working workspace, softly, and no other row", () =>
   expect(screen.queryByTestId("working-glow")).toBeNull();
 });
 
-it("gives PRs and issues one icon per state, shared with Edit details", () => {
+it("gives PRs and issues one icon per state, shared with the workspace editor", () => {
   expect((["open", "draft", "merged", "closed", undefined] as const).map((state) => linkLook("pr", state, theme).icon)).toEqual(
     ["git-pull-request", "git-pull-request-draft", "git-merge", "git-pull-request-closed", "git-pull-request"]);
   expect((["open", "closed", undefined] as const).map((state) => linkLook("issue", state, theme).icon)).toEqual(["circle-dot", "circle-check", "circle-dot"]);
@@ -239,14 +242,12 @@ it("shows a running, waiting or failed workspace as a colored bar down the row's
     expect(color(inner)).toBe(probe.style.backgroundColor);
     unmount();
   }
-  // No bar once it's done; the open row keeps its own, which a status bar replaces.
+  // No bar once it's done, even on the open row: its outline marks it.
   const done = draw([], { model: { ...sampleCard(Date.now()), indicator: "done" }, active: true });
   expect(bar()).toBeNull();
-  expect(screen.getByTestId("active-marker")).toBeTruthy();
   done.unmount();
   draw([], { model: { ...sampleCard(Date.now()), indicator: "needs_input" }, active: true });
   expect(bar()).toBeTruthy();
-  expect(screen.queryByTestId("active-marker")).toBeNull();
 });
 
 it("outlines the open workspace in the accent color, whatever its status", () => {
@@ -298,7 +299,7 @@ it("checks Git even with hidden fields and never uses a stale clean result to ar
   expect(screen.queryByLabelText("Confirm archive")).toBeNull();
   await screen.findByText("Working tree clean");
   fireEvent.click(screen.getByLabelText("Confirm archive"));
-  await screen.findByText(/Uncommitted changes · 1 commit ahead/);
+  await screen.findByText(/Uncommitted changes, 1 commit ahead/);
   expect(onArchive).not.toHaveBeenCalled();
   fireEvent.click(screen.getByLabelText("Archive anyway"));
   await waitFor(() => expect(onArchive).toHaveBeenCalledOnce());

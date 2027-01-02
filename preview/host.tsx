@@ -173,7 +173,11 @@ export function getPaseoClient(_hostId: string) {
       ref: (id: string) => ({
         refresh: async () => workspaces.find((item) => item.hostId === _hostId && item.id === id) ?? null,
         setMetadata: async (patch: Record<string, unknown>) => { metadataCalls.push({ hostId: _hostId, id, patch }); },
-        setPinned: async () => ({}),
+        setPinned: async (pinned: boolean) => {
+          workspaces = workspaces.map((item) => item.id === id && item.hostId === _hostId ? { ...item, pinnedAt: pinned ? new Date().toISOString() : null } : item);
+          emit();
+          return {};
+        },
         setTitle: async (title: string | null) => {
           renameCalls.push({ id, title });
           if (renameError) throw new Error(renameError);

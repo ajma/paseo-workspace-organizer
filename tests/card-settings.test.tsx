@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { CardSettingsScreen } from "../client/card-settings";
 import { OrganizerSidebar } from "../client/sidebar";
 import { getDocument, makeIndex, openedLinks, reloadCalls, resetHost, theme } from "../preview/host";
@@ -12,14 +12,14 @@ const checked = (role: "radio" | "checkbox", name: string) => screen.getByRole(r
 it("switches style, edits Custom from the fields on screen, and updates the preview", async () => {
   settings();
   expect(checked("radio", "View Custom")).toBe("true");
-  expect(screen.queryByLabelText("Subtasks")).toBeNull();
+  expect(within(screen.getByLabelText("Row preview")).queryByLabelText("Subtasks")).toBeNull();
   fireEvent.click(screen.getByRole("radio", { name: "View Full" }));
   await waitFor(() => expect(checked("radio", "View Full")).toBe("true"));
-  expect(checked("checkbox", "Subtask summary")).toBe("true");
-  expect(screen.getByLabelText("Subtasks").textContent).toBe("2 running, 1 done");
+  expect(checked("checkbox", "Subtasks")).toBe("true");
+  expect(within(screen.getByLabelText("Row preview")).getByLabelText("Subtasks").textContent).toBe("2 running, 1 done");
   fireEvent.click(screen.getByRole("checkbox", { name: "Model" }));
   await waitFor(() => expect(checked("radio", "View Custom")).toBe("true"));
-  expect(checked("checkbox", "Subtask summary")).toBe("true");
+  expect(checked("checkbox", "Subtasks")).toBe("true");
   expect(checked("checkbox", "Model")).toBe("false");
   expect(getDocument("cards").custom.fields).not.toContain("model");
 });
@@ -33,9 +33,9 @@ it("saves labels shown, title lines per device, phone mode, and resets only row 
   fireEvent.click(screen.getByRole("switch", { name: "Use the Simple view on phones" }));
   await waitFor(() => expect(getDocument("cards").minimalOnPhones).toBe(true));
   fireEvent.click(screen.getByRole("button", { name: "Reset rows" }));
-  expect(screen.getByText("Are you sure?")).toBeTruthy();
+  expect(screen.getByText(/^Reset every row setting/)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Cancel reset" }));
-  expect(screen.queryByText("Are you sure?")).toBeNull();
+  expect(screen.queryByText(/^Reset every row setting/)).toBeNull();
   expect(getDocument("cards").minimalOnPhones).toBe(true);
   fireEvent.click(screen.getByRole("button", { name: "Reset rows" }));
   fireEvent.click(screen.getByRole("button", { name: "Confirm reset" }));
@@ -100,7 +100,7 @@ it("keeps group headers at the top while scrolling unless turned off in settings
   expect((screen.getByRole("button", { name: "Collapse Interface" }) as HTMLElement).style.minHeight).toBe("24px");
   view.unmount();
   const settings = render(<CardSettingsScreen theme={theme} layout={{ compact: false, platform: "web" }} />);
-  fireEvent.click(screen.getByRole("switch", { name: "Sticky group headers" }));
+  fireEvent.click(screen.getByRole("switch", { name: "Keep group headers visible while scrolling" }));
   await waitFor(() => expect(getDocument("preferences").stickyHeaders).toBe(false));
   settings.unmount();
   view = sidebar();

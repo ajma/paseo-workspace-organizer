@@ -313,7 +313,7 @@ function CelebrationActions({
         </Text>
       )}
       {canArchive && (
-        <View style={{ gap: 4, borderTopWidth: 1, borderTopColor: theme.colors.border, paddingTop: 10 }}>
+        <View style={{ gap: 4, paddingTop: 6 }}>
           <Text accessibilityLiveRegion="polite" style={{ fontSize: 14, fontWeight: "600",
             color: !review ? theme.colors.foregroundMuted : review.warning ? theme.colors.statusWarning : theme.colors.statusSuccess }}>
             {review?.text ?? "Checking Git…"}

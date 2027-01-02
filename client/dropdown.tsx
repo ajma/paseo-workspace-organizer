@@ -47,7 +47,6 @@ export function MenuChoice({ theme, label, accessibilityLabel = label, selected 
       {icon ? <Icon name={icon} size={font.md} color={theme.colors.foregroundMuted} />
         : selected ? <Icon name="Check" size={font.md} color={theme.colors.accent} /> : null}
     </View>
-    <Text style={{ color: selected ? theme.colors.foreground : theme.colors.foregroundMuted, fontSize: font.sm,
-      fontWeight: selected ? "600" : "400" }}>{label}</Text>
+    <Text numberOfLines={1} style={{ flexShrink: 1, color: selected ? theme.colors.foreground : theme.colors.foregroundMuted, fontSize: font.sm }}>{label}</Text>
   </Pressable>;
 }

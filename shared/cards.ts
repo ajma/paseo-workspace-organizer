@@ -9,10 +9,10 @@ export const cardFields = [
 ] as const;
 export type CardField = typeof cardFields[number];
 export const cardFieldLabels: Record<CardField, string> = {
-  host: "Host", agentBrand: "Agent brand mark", model: "Model", thinking: "Thinking level", project: "Project", projectIcon: "Project icon",
+  host: "Host", agentBrand: "Agent", model: "Model", thinking: "Thinking level", project: "Project", projectIcon: "Project icon",
   workspaceName: "Workspace name", branch: "Branch", gitStatus: "Git status", folder: "Folder", fullPath: "Full path",
-  labels: "Labels", links: "Linked PRs and issues", notes: "Notes", subtasks: "Subtask summary",
-  timer: "Timer / finished at", lastActivity: "Last activity",
+  labels: "Labels", links: "Linked PRs and issues", notes: "Notes", subtasks: "Subtasks",
+  timer: "Run time", lastActivity: "Last activity",
 };
 
 // Each field's color on the card, from Paseo's identity palette. Labels use their own label colors.

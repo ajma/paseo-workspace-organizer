@@ -20,7 +20,7 @@ it("archives the open workspace on a second press, after a warning on the first"
   render(<Harness active={ref} connect={connect} />);
   await pressAndWait();
   expect(archive).not.toHaveBeenCalled();
-  expect(shownToasts.at(-1)?.message).toBe("Last reported · Uncommitted changes. Press Ctrl+Shift+Backspace again to archive anyway.");
+  expect(shownToasts.at(-1)?.message).toBe("Last reported: uncommitted changes. Press Ctrl+Shift+Backspace again to archive anyway.");
   await pressAndWait();
   expect(connect).toHaveBeenCalledWith("mini");
   expect(archive).toHaveBeenCalledWith("w1");

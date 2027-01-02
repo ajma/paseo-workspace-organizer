@@ -5,7 +5,7 @@ import { Pressable, Text, TextInput, View, type LayoutChangeEvent } from "react-
 import { Icon } from "@getpaseo/plugin/client/ui";
 import type { Organization } from "../shared/organization";
 import { filtersSchema, hasFilters, sameCriteria, type SearchCriteria } from "../shared/search";
-import { Button, ErrorText, Field, type Theme } from "./controls";
+import { Button, ConfirmRemoval, ErrorText, Field, type Theme } from "./controls";
 import type { Save } from "./editors";
 import { font } from "./typography";
 import { sortLabels, sortModes, type SortMode } from "../shared/sort";
@@ -16,6 +16,7 @@ import { chipOrder, firstLineCount, moveChip, type ToolbarChip } from "../shared
 import { useDragDrop } from "./drag";
 import { HintBubble, useHint } from "./hint";
 import { Collapsible } from "./collapsible";
+import { useDismiss } from "./dismiss";
 
 const CHIP_GAP = 4;
 
@@ -32,10 +33,9 @@ function Pill({ theme, label, icon, trailing, leading, iconOnly = false, accessi
   return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel}
     accessibilityState={{ selected }} aria-pressed={selected} disabled={disabled} onPress={onPress}
     onHoverIn={hover.onHoverIn} onHoverOut={hover.onHoverOut} onPressIn={hover.onPressIn}
-    style={{ borderWidth: 1, borderColor: selected ? theme.colors.accent : theme.colors.border,
-      backgroundColor: selected ? theme.colors.surface2 : "transparent", paddingHorizontal: 7,
+    style={(state) => ({ backgroundColor: selected || (state as { hovered?: boolean }).hovered ? theme.colors.surface2 : "transparent", paddingHorizontal: 8,
       paddingVertical: 6, borderRadius: 14, minHeight: 28, maxWidth: "100%", opacity: disabled ? 0.45 : 1,
-      justifyContent: "center", flexDirection: "row", alignItems: "center", gap: 3, ...style }}>
+      justifyContent: "center", flexDirection: "row", alignItems: "center", gap: 3, ...style })}>
     {icon ? <Icon name={icon} size={font.md} color={color} /> : leading}
     {iconOnly ? null : <Text numberOfLines={1} style={{ color, fontSize: font.sm, flexShrink: 1 }}>{label}</Text>}
     {trailing ? <Icon name={trailing} size={font.sm} color={color} /> : null}
@@ -59,13 +59,13 @@ function IconButton({ theme, label, icon, onPress, pressed, disabled = false, hi
   </Pressable>;
 }
 
-export function SearchToolbar({ theme, criteria, onChange, tags, hosts, projects, value, revision, save, disabled, onReload, sort, onSortChange, sortDisabled,
-  groupBy = "groups", onGroupByChange, onNewGroup, filterCountsQuery, view, openCardSettings, collapseAll, toolbar, hostChoice, history, labelColors }: {
+export function SearchToolbar({ theme, criteria, onChange, tags, hosts, projects, value, revision, save, disabled, saveFailed = false, onReload, sort, onSortChange, sortDisabled,
+  groupBy = "groups", onGroupByChange, newGroup, filterCountsQuery, view, openCardSettings, collapseAll, toolbar, hostChoice, history, labelColors }: {
   theme: Theme; criteria: SearchCriteria; onChange: (criteria: SearchCriteria) => void;
   tags: FilterOption[]; hosts: FilterOption[]; projects: FilterOption[];
-  value: Organization; revision: string; save: Save; disabled: boolean; onReload: () => void;
+  value: Organization; revision: string; save: Save; disabled: boolean; saveFailed?: boolean; onReload: () => void;
   sort: SortMode; onSortChange: (sort: SortMode) => void; sortDisabled: boolean;
-  groupBy?: GroupBy; onGroupByChange?: (groupBy: GroupBy) => void; onNewGroup?: () => void;
+  groupBy?: GroupBy; onGroupByChange?: (groupBy: GroupBy) => void; newGroup?: { disabled: boolean; onPress: () => void };
   filterCountsQuery: FilterCountsQuery;
   // View: the card style (Simple, Full or Custom) and the way to card settings.
   view?: { ready: boolean; value: CardMode; set: (mode: CardMode) => void }; openCardSettings?: () => void;
@@ -85,10 +85,12 @@ export function SearchToolbar({ theme, criteria, onChange, tags, hosts, projects
   // At most one dropdown is open; opening one closes the others.
   const [menu, setMenu] = useState<"filters" | "saved" | "view" | "group" | "sort" | "more" | null>(null);
   const toggleMenu = (name: NonNullable<typeof menu>) => setMenu((open) => (open === name ? null : name));
+  // The toolbar counts as inside, so pressing another chip switches menus.
+  const dismiss = useDismiss(menu !== null, () => setMenu(null));
   const filtersOpen = menu === "filters";
   const [tab, setTab] = useState<FilterTab>("statuses");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [draft, setDraft] = useState<{ value: Organization; revision: string; id: string | null; name: string } | null>(null);
+  const [draft, setDraft] = useState<{ value: Organization; revision: string; id: string | null; name: string; deleting?: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
   // The text box starts hidden; hiding it keeps any search text, and the icon stays lit while text is active.
   const [searchOpen, setSearchOpen] = useState(false);
@@ -115,7 +117,7 @@ export function SearchToolbar({ theme, criteria, onChange, tags, hosts, projects
     // Renaming preserves saved criteria even when the current view has unsaved changes.
     const item = { ...(previous ?? criteria), id, name };
     const savedSearches = previous ? draft.value.savedSearches.map((search) => search.id === id ? item : search) : [...draft.value.savedSearches, item];
-    if (await save({ ...draft.value, savedSearches }, draft.revision)) { setSelectedId(id); setDraft(null); setError(null); setMenu(null); }
+    if (await save({ ...draft.value, savedSearches }, draft.revision)) { if (!draft.id) setSelectedId(id); setDraft(null); setError(null); setMenu(null); }
   }
   const filterCount = Object.values(criteria.filters).reduce((sum, values) => sum + values.length, 0);
   const labelsOn = toolbar?.labels ?? true;
@@ -124,7 +126,7 @@ export function SearchToolbar({ theme, criteria, onChange, tags, hosts, projects
   const chips: Record<ToolbarChip, ReactNode> = {
     search: <Pill theme={theme} label="Search" icon="Search" iconOnly={!labelsOn} accessibilityLabel={searchOpen ? "Hide search" : "Show search"}
       selected={searchOpen || criteria.query.trim().length > 0} onPress={() => setSearchOpen(!searchOpen)} />,
-    filters: <Pill theme={theme} label={`Filters${filterCount ? ` · ${filterCount}` : ""}`} icon="ListFilter" iconOnly={!labelsOn} trailing="ChevronDown"
+    filters: <Pill theme={theme} label={`Filters${filterCount ? ` (${filterCount})` : ""}`} icon="ListFilter" iconOnly={!labelsOn} trailing="ChevronDown"
       accessibilityLabel={`Filters${filterCount ? `, ${filterCount} selected` : ""}`} selected={filtersOpen || filterCount > 0}
       onPress={() => toggleMenu("filters")} />,
     // Saved searches: the active one's name, or "Saved".
@@ -146,7 +148,7 @@ export function SearchToolbar({ theme, criteria, onChange, tags, hosts, projects
   // Everything on one line when it fits beside all the icon buttons. Otherwise the line splits in two: back and forward
   // stay on the first line, and collapse and the ⋯ menu move to the end of the second.
   const chipWidths = items.map((id) => widths[id]);
-  const navWidth = history ? widths.nav : 0, toolsWidth = collapseAll || toolbar || openCardSettings || hostChoice ? widths.tools : 0;
+  const navWidth = history ? widths.nav : 0, toolsWidth = newGroup || collapseAll || toolbar || openCardSettings || hostChoice ? widths.tools : 0;
   const bothWidths = navWidth === undefined || toolsWidth === undefined ? undefined : navWidth + toolsWidth;
   const oneLine = firstLineCount(chipWidths, rowWidth, bothWidths, CHIP_GAP) === items.length;
   const fit = oneLine ? items.length : firstLineCount(chipWidths, rowWidth, navWidth, CHIP_GAP);
@@ -165,14 +167,15 @@ export function SearchToolbar({ theme, criteria, onChange, tags, hosts, projects
     <IconButton theme={theme} label={history.forward ? `Forward to ${history.forward}` : "Forward"} icon="ArrowRight" onPress={history.goForward}
       disabled={!history.forward} hint={history.keys ? `${history.forward ? `Forward to ${history.forward}` : "Forward"} (${history.keys.forward})` : undefined} />
   </View> : null;
-  const toolButtons = collapseAll || toolbar || openCardSettings || hostChoice ? <View onLayout={measure("tools")} style={{ flexDirection: "row", alignItems: "center", minHeight: 28 }}>
+  const toolButtons = newGroup || collapseAll || toolbar || openCardSettings || hostChoice ? <View onLayout={measure("tools")} style={{ flexDirection: "row", alignItems: "center", minHeight: 28 }}>
+    {newGroup ? <IconButton theme={theme} label="New group" icon="FolderPlus" disabled={newGroup.disabled} onPress={() => { setMenu(null); newGroup.onPress(); }} /> : null}
     {collapseAll ? <IconButton theme={theme} label={collapseAll.collapse ? "Collapse all groups" : "Expand all groups"}
       icon={collapseAll.collapse ? "ChevronsDownUp" : "ChevronsUpDown"} onPress={collapseAll.onPress} disabled={collapseAll.disabled} /> : null}
     {toolbar || openCardSettings || hostChoice ? <IconButton theme={theme} label="More options" icon="Ellipsis"
       onPress={() => toggleMenu("more")} pressed={menu === "more"} /> : null}
   </View> : null;
   return <View>
-    <View onLayout={(event) => setRowWidth(Math.round(event.nativeEvent.layout.width))} style={{ gap: CHIP_GAP, position: "relative", zIndex: 20 }}>
+    <View {...dismiss} onLayout={(event) => setRowWidth(Math.round(event.nativeEvent.layout.width))} style={{ gap: CHIP_GAP, position: "relative", zIndex: 20 }}>
       {/* Line one sits above line two so hints from its controls show over the line below. */}
       <ToolbarLine layer={3} trailing={<>{navButtons}{oneLine ? toolButtons : null}</>}>{items.slice(0, fit).map(renderItem)}</ToolbarLine>
       {oneLine ? null : <ToolbarLine layer={2} trailing={toolButtons}>{items.slice(fit).map(renderItem)}</ToolbarLine>}
@@ -184,39 +187,43 @@ export function SearchToolbar({ theme, criteria, onChange, tags, hosts, projects
       <Dropdown theme={theme} open={menu === "saved"} label="Saved searches">{() => draft ? <View style={{ gap: 7, padding: 10 }}>
         <Field theme={theme} label="Search name" value={draft.name} onChangeText={(name) => { setDraft({ ...draft, name }); setError(null); }} />
         <ErrorText theme={theme} message={error} />
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 5 }}>
+        {draft.id && draft.deleting ? <ConfirmRemoval theme={theme} message={`Delete “${draft.value.savedSearches.find((item) => item.id === draft.id)?.name}”?`}
+          action="Delete search" disabled={disabled} onCancel={() => setDraft({ ...draft, deleting: false })} onConfirm={() => {
+            void save({ ...draft.value, savedSearches: draft.value.savedSearches.filter((item) => item.id !== draft.id) }, draft.revision)
+              .then((saved) => { if (saved) { setDraft(null); if (selectedId === draft.id) setSelectedId(null); } });
+          }} /> : <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 5 }}>
           <Button theme={theme} label="Save" accessibilityLabel="Save named search" primary disabled={disabled} onPress={() => void saveDraft()} />
           <Button theme={theme} label="Cancel" accessibilityLabel="Cancel saved search edit" disabled={disabled} onPress={() => { setDraft(null); setError(null); }} />
-          {draft.id ? <Button theme={theme} label="Delete" accessibilityLabel="Delete saved search" disabled={disabled} onPress={() => {
-            void save({ ...draft.value, savedSearches: draft.value.savedSearches.filter((item) => item.id !== draft.id) }, draft.revision)
-              .then((saved) => { if (saved) { setDraft(null); setSelectedId(null); } });
-          }} /> : null}
-        </View>
-        <Button theme={theme} label="Cancel and reload latest settings" disabled={disabled} onPress={() => { setDraft(null); setError(null); onReload(); }} />
+          {draft.id ? <Button theme={theme} label="Delete" accessibilityLabel="Delete saved search" disabled={disabled}
+            onPress={() => setDraft({ ...draft, deleting: true })} /> : null}
+        </View>}
+        {saveFailed ? <Button theme={theme} label="Close and reload latest changes" disabled={disabled} onPress={() => { setDraft(null); setError(null); onReload(); }} /> : null}
       </View> : <View style={{ padding: 4 }}>
-        {value.savedSearches.length ? value.savedSearches.map((search) => <MenuChoice key={search.id} theme={theme} label={search.name}
+        {value.savedSearches.map((search) => <View key={search.id} style={{ flexDirection: "row", alignItems: "center" }}>
+          <View style={{ flex: 1, minWidth: 0 }}><MenuChoice theme={theme} label={search.name}
           accessibilityLabel={`Use saved search ${search.name}`} selected={active?.id === search.id} disabled={disabled} onPress={() => {
             onChange({ query: search.query, filters: search.filters }); setSelectedId(search.id); setMenu(null);
             if (search.query.trim()) setSearchOpen(true);
-          }} />) : <Text style={{ color: theme.colors.foregroundMuted, fontSize: font.sm, padding: 10 }}>No saved searches yet.</Text>}
-        <View style={{ height: 1, backgroundColor: theme.colors.border, marginVertical: 4 }} />
+          }} /></View>
+          <IconButton theme={theme} label={`Rename or delete ${search.name}`} hint="Rename or delete" icon="Pencil" disabled={disabled} onPress={() => begin(search.id)} />
+        </View>)}
+        {value.savedSearches.length ? <View style={{ height: 1, backgroundColor: theme.colors.border, marginVertical: 4 }} /> : null}
         <MenuChoice theme={theme} label="Save current search…" accessibilityLabel="Save search" icon="Plus" disabled={disabled} onPress={() => begin(null)} />
         {selected && !sameCriteria(criteria, selected) ? <MenuChoice theme={theme} label={`Update “${selected.name}”`} accessibilityLabel="Update saved search"
           icon="RefreshCw" disabled={disabled} onPress={() => void save({ ...value, savedSearches: value.savedSearches.map((item) => item.id === selected.id ? { ...item, ...criteria } : item) }, revision)} /> : null}
-        {selected ? <MenuChoice theme={theme} label={`Rename or delete “${selected.name}”…`} accessibilityLabel="Manage saved search" icon="Pencil"
-          disabled={disabled} onPress={() => begin(selected.id)} /> : null}
       </View>}</Dropdown>
       {view ? <Dropdown theme={theme} open={menu === "view"} label="View" align="right">{() => <View style={{ padding: 4 }}>
         {cardModes.map((mode) => <MenuChoice key={mode} theme={theme} label={cardModeLabels[mode]} accessibilityLabel={`View ${cardModeLabels[mode]}`}
           selected={view.value === mode} disabled={!view.ready} onPress={() => { view.set(mode); setMenu(null); }} />)}
+        {openCardSettings ? <>
+          <View style={{ height: 1, backgroundColor: theme.colors.border, marginVertical: 4 }} />
+          <MenuChoice theme={theme} label="Choose fields…" accessibilityLabel="Choose fields" icon="SlidersHorizontal"
+            onPress={() => { setMenu(null); openCardSettings(); }} />
+        </> : null}
       </View>}</Dropdown> : null}
       {onGroupByChange ? <Dropdown theme={theme} open={menu === "group"} label="Grouping" align="right">{() => <View style={{ padding: 4 }}>
         {groupByModes.map((mode) => <MenuChoice key={mode} theme={theme} label={groupByLabels[mode]} accessibilityLabel={`Group by ${groupByLabels[mode]}`}
           selected={groupBy === mode} disabled={sortDisabled} onPress={() => { onGroupByChange(mode); setMenu(null); }} />)}
-        {onNewGroup ? <>
-          <View style={{ height: 1, backgroundColor: theme.colors.border, marginVertical: 4 }} />
-          <MenuChoice theme={theme} label="New group…" accessibilityLabel="New group" icon="Plus" onPress={() => { setMenu(null); onNewGroup(); }} />
-        </> : null}
       </View>}</Dropdown> : null}
       <Dropdown theme={theme} open={menu === "more"} label="More options" align="right">{() => <View style={{ padding: 4 }}>
         {hostChoice && hostChoice.hosts.length > 1 ? <>
@@ -227,7 +234,6 @@ export function SearchToolbar({ theme, criteria, onChange, tags, hosts, projects
         </> : null}
         {toolbar ? <MenuChoice theme={theme} label="Show button labels" selected={labelsOn}
           onPress={() => { toolbar.setLabels(!labelsOn); setMenu(null); }} /> : null}
-        {toolbar && openCardSettings ? <View style={{ height: 1, backgroundColor: theme.colors.border, marginVertical: 4 }} /> : null}
         {openCardSettings ? <MenuChoice theme={theme} label="Plugin settings…" accessibilityLabel="Plugin settings" icon="Settings"
           onPress={() => { setMenu(null); openCardSettings(); }} /> : null}
       </View>}</Dropdown>

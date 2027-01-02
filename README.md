@@ -86,13 +86,13 @@ When you run a dozen agents at once, a flat list of workspaces stops working. **
 
 | Area | Feature |
 |---|---|
-| **Groups** | Nested custom groups · group colors (header, or the whole group) · drag-and-drop workspaces and groups · Group field for the selected host on the New workspace screen · Group by Host / Project / PR status / None · Ungrouped section · collapse/expand all · animated collapse · sticky group headers (setting) |
+| **Groups** | Nested custom groups · group colors (header, or the whole group) · drag-and-drop workspaces and groups · Group field for the selected host on the New workspace screen · Group by Host / Project / PR status / None · Ungrouped section · collapse/expand all · animated collapse · sticky group headers (setting) · New group button |
 | **Rows** | Paseo project icons across hosts or agent marks · status bar on the left edge · title (1–4 lines) · last activity · agent, model, thinking level · project › workspace · branch and Git status that refresh as you work · folder or full path · labels and tags with `+N` · PRs and issues with state, CI and review · subagent summary · run timer · notes · host badge |
 | **Views** | Simple / Full / Custom views · per-field toggles · labels shown · title lines · simple rows on phones · live sample in settings |
 | **Details** | Hover panel with every field in full · clickable PR and issue links · long-press on phones |
 | **Search** | Text search · ⌘K Command Center results by PR or issue number · filters (status, tags, host, project, PR) with counts · two-level and emoji tags · saved searches |
 | **Navigation** | Back / Forward history with ⌘← / ⌘→, ⌘[ / ⌘] and mouse side buttons · open-workspace outline · Current workspace button that scrolls to it and opens its collapsed groups · links open in a Paseo browser tab or your default browser (setting) |
-| **Actions** | Git check before archive · confirmation and slide-away animation · ⌘⇧⌫ archive shortcut · edit details · rename · copy path · copy branch · pin / unpin |
+| **Actions** | Git check before archive · confirmation and slide-away animation · ⌘⇧⌫ archive shortcut · edit name, group, notes, tags and links · copy path · copy branch · pin to the top of its group |
 | **Toolbar** | Search · Filters · Saved · View · Group · Sort · reorderable chips · ⋯ menu with Groups from (when several hosts run it), button labels toggle and plugin settings · hover hints · two-line layout in narrow sidebars |
 | **Celebrations** | Confetti and a recap when a PR merges · check Git status, open or archive the workspace from the recap · ⌥O / ⌥A shortcuts · verb, emoji, issue recap and confetti settings · preview from ⌘K · desktop and web |
 | **GitHub** | Paseo-detected PRs · automatic PR lookup by branch via `gh` · manual PR and issue links across repositories · bare #numbers looked up in the workspace's repository · issues named in a workspace's title or branch linked automatically · status cached and refreshed |
@@ -121,12 +121,12 @@ Then press **Group → New group** and start dragging workspaces in. Row fields,
 - **Groups, notes, tags, links, saved searches and celebration settings** are stored in Paseo's settings on the installation's host, and every connected client shares them.
 - **Sort, grouping and collapsed groups** are kept per window in the desktop app and on the web (a new window starts from the last ones used), and on the device on a phone.
 - **Title lines, the toolbar layout, sticky headers and where links open** are saved on each device.
-- The plugin **renames a workspace only when you choose Rename…**, and never changes labels, branches or files.
+- The plugin **renames a workspace only when you change its name in Edit workspace**, and never changes labels, branches or files.
 - **Removing the plugin** deletes its settings.
 
 ## Good to know
 
-- **Drag and drop** works in the desktop app and on the web. On iOS and Android, use ⋯ → Edit details to move workspaces between groups.
+- **Drag and drop** works in the desktop app and on the web. On iOS and Android, use ⋯ → Edit workspace to move workspaces between groups.
 - **Context usage and plan progress** aren't available to plugins, so rows don't show them.
 - **GitHub Enterprise** links aren't supported yet.
 - **Mouse side buttons** don't reach Paseo with some mice on macOS. Turn on **Back and forward with ⌘[ and ⌘]** in the plugin's Sidebar settings, then set the buttons to send ⌘[ and ⌘] in the mouse's software.

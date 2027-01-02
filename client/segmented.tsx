@@ -14,7 +14,7 @@ export function Segmented<Value extends string>({ theme, label, options, value, 
       return <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ checked: selected }} aria-checked={selected}
         accessibilityLabel={`${label} ${option.label}`} disabled={disabled} onPress={() => onChange(option.value)}
         style={{ paddingHorizontal: small ? 8 : 12, paddingVertical: small ? 4 : 6, borderRadius: 6, backgroundColor: selected ? theme.colors.surface0 : "transparent" }}>
-        <Text style={{ color: selected ? theme.colors.foreground : theme.colors.foregroundMuted, fontSize: small ? font.xs : font.sm, fontWeight: selected ? "600" : "400" }}>
+        <Text style={{ color: selected ? theme.colors.foreground : theme.colors.foregroundMuted, fontSize: small ? font.xs : font.sm }}>
           {option.label}</Text>
       </Pressable>;
     })}

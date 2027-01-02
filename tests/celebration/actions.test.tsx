@@ -27,7 +27,7 @@ it("shows the merged workspace's status before archiving and rechecks even a cle
   expect(screen.getByText("Checking Git…")).toBeTruthy();
   await screen.findByText("Working tree clean");
   fireEvent.click(screen.getByRole("button", { name: "Archive workspace" }));
-  await screen.findByText(/Uncommitted changes · 2 commits ahead/);
+  await screen.findByText(/Uncommitted changes, 2 commits ahead/);
   expect(check).toHaveBeenCalledWith("merged");
   expect(onArchive).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Archive anyway" }));
