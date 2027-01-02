@@ -97,7 +97,7 @@ it("asks before removing a group, from its menu and its editor", async () => {
   await waitFor(() => expect(ids()).not.toContain("interface"));
 });
 
-it("moves a pinned workspace to the top of its group and marks it", async () => {
+it("moves a pinned workspace to the top of a list without groups and marks it", async () => {
   show();
   const before = (a: string, b: string) => Boolean(rowOf(a).compareDocumentPosition(rowOf(b)) & Node.DOCUMENT_POSITION_FOLLOWING);
   changeOrganization((value) => ({ ...value, groups: [], workspaces: {} }));
@@ -165,10 +165,32 @@ it.each(["row", "group"])("keeps a %s's ⋯ menu open while the pointer takes an
 
 it("shows the pin beside the hover buttons, which cover the title line's own", async () => {
   show();
-  // The only workspace in its group, so nothing moves and the pin is the only sign that it worked.
   openRowMenu("Polish compact sidebar layout");
   fireEvent.click(screen.getByRole("menuitem", { name: "Pin to top" }));
   fireEvent.pointerEnter(rowOf("Polish compact sidebar layout"), { pointerType: "mouse" });
   await waitFor(() => expect(button("Workspace actions").parentElement!.querySelector('[aria-label="Pinned"]')).toBeTruthy());
   expect(screen.getAllByLabelText("Pinned")).toHaveLength(1);
+});
+
+it.each(["Your groups", "Project"])("lists pinned workspaces in a section above every group when grouping by %s, and puts them back when unpinned", async (grouping) => {
+  show();
+  if (grouping !== "Your groups") { press(button(/^Group by, currently/)); press(button(`Group by ${grouping}`)); }
+  const headers = () => screen.getAllByRole("button", { name: /^(Collapse|Expand) (?!all)/ }).map((item) => item.getAttribute("aria-label"));
+  const before = headers();
+  expect(before).not.toContain("Collapse Pinned");
+  const title = "Polish compact sidebar layout";
+  openRowMenu(title);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Pin to top" }));
+  await waitFor(() => expect(headers()[0]).toBe("Collapse Pinned"));
+  const rows = [...document.querySelectorAll('[data-testid="workspace-row"]')];
+  expect(rows[0]).toBe(rowOf(title));
+  expect(screen.getAllByRole("button", { name: new RegExp(`^Open ${title}`) })).toHaveLength(1);
+  // Its own group is remembered, not changed.
+  expect(Object.values(getOrganization().workspaces as Record<string, { groupId: string | null }>).filter((item) => item.groupId === "later")).toHaveLength(1);
+  fireEvent.click(button("Collapse Pinned"));
+  await waitFor(() => expect(screen.queryByRole("button", { name: new RegExp(`^Open ${title}`) })).toBeNull());
+  fireEvent.click(button("Expand Pinned"));
+  openRowMenu(title);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Unpin" }));
+  await waitFor(() => expect(headers()).toEqual(before));
 });
