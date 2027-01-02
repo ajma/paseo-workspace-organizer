@@ -25,11 +25,10 @@ import { font } from "./typography";
 import { formatActivity, lastActivityAt, runTimes } from "../shared/activity";
 import { agentLabels } from "../shared/agent-labels";
 import { cards, defaultCardSettings, effectiveCard, type CardField, type CardMode, type LabelLimit, type TitleLines } from "../shared/cards";
-import { copyText, Icon, useToast } from "@getpaseo/plugin/client/ui";
+import { copyText, Icon, ProjectIcon, useToast } from "@getpaseo/plugin/client/ui";
 import { WorkspaceCardView, type CardLink, type CardModel } from "./card";
 import { noWorkspaceAgents, useAgentsByWorkspace, useProviderCatalog, type WorkspaceAgents } from "./agents";
 import { compareWorkspaces, type SortMode } from "../shared/sort";
-import { ProjectIconView, type ProjectIconStore } from "./project-icons";
 import { useLabelColors, type LabelColorStore } from "./label-colors";
 import { useRemoteWorkspaces, type RemoteWorkspaces } from "./remote-workspaces";
 import { archiveWorkspace, useArchiveShortcut, useRowArchiver } from "./archive-shortcut";
@@ -84,11 +83,11 @@ function WithAgent({ agent, hostId, children }: { agent: AgentRef; hostId: strin
   return <>{children(snapshot ? { ...agentLabels(catalog, snapshot), modelId: snapshot.model, status: snapshot.status } : null)}</>;
 }
 
-const WorkspaceRow = memo(function WorkspaceRow({ reference, theme, navigation, active, now, details, detectedLinks, git, github, hostLabel, hostIconOnly, hostColor, card, icons, installationHostId, labelList, setEditor, openInBrowser, rowRef, backdrop, main, running, done, failed, bucket, groupId, ownGroups, manual, busy, onDropRow }: WorkspaceAgents & {
+const WorkspaceRow = memo(function WorkspaceRow({ reference, theme, navigation, active, now, details, detectedLinks, git, github, hostLabel, hostIconOnly, hostColor, card, labelList, setEditor, openInBrowser, rowRef, backdrop, main, running, done, failed, bucket, groupId, ownGroups, manual, busy, onDropRow }: WorkspaceAgents & {
   reference: WorkspaceRef; theme: Theme; navigation: PluginSidebarViewProps["navigation"]; active: boolean; now: number;
   details: ReturnType<typeof emptyDetails>; detectedLinks: ReturnType<typeof mergeLinks>; git: CardModel["git"]; hostLabel?: string;
   hostIconOnly: boolean; hostColor: IdentityColor | null;
-  github: Record<string, GithubStatus>; card: CardConfig; icons?: ProjectIconStore; installationHostId?: string;
+  github: Record<string, GithubStatus>; card: CardConfig;
   labelList: readonly { name: string; color: IdentityColor }[];
   setEditor: (editor: Editor) => void;
   bucket: string; groupId: string | null | undefined; ownGroups: boolean; manual: boolean; busy: boolean; onDropRow: RowDrop;
@@ -145,7 +144,7 @@ const WorkspaceRow = memo(function WorkspaceRow({ reference, theme, navigation, 
     labelLimit={card.labelLimit} titleLines={card.titleLines} active={active}
     nodeRef={nodeRef} observeVisibility backdrop={backdrop} dropLine={dnd.position === "inside" ? null : dnd.position}
     // Without a project, the row falls back to its agent's mark or status ring.
-    projectIcon={workspace.project ? <ProjectIconView project={workspace.project} store={icons} installationHostId={installationHostId} size={font.md} color={theme.colors.foregroundMuted} /> : undefined}
+    projectIcon={workspace.project ? <ProjectIcon project={workspace.project} size={font.md} /> : undefined}
     onOpen={() => navigation.openWorkspace(reference)}
     actions={{
       onArchive: archive,
@@ -174,7 +173,7 @@ const WorkspaceRow = memo(function WorkspaceRow({ reference, theme, navigation, 
   </Leaving>;
 });
 
-export function OrganizerSidebar(props: PluginSidebarViewProps & { index: WorkspaceIndex; icons?: ProjectIconStore; labelColors?: LabelColorStore;
+export function OrganizerSidebar(props: PluginSidebarViewProps & { index: WorkspaceIndex; labelColors?: LabelColorStore;
   openCardSettings?: () => void; remoteWorkspaces?: RemoteWorkspaces; openInBrowser?: (url: string, workspace: WorkspaceRef) => void;
   resolveLinks?: ResolveLinks }) {
   const settings = useSettings(organization);
@@ -240,7 +239,7 @@ export function OrganizerSidebar(props: PluginSidebarViewProps & { index: Worksp
     sort={view ? view.sort : "manual"}
     canSort={Boolean(view)}
     setSort={(sort) => updateView((values) => ({ ...values, sort }))}
-    hostChoice={hostChoice}
+    hostChoice={hostChoice} localHosts={localHosts}
     toolbar={prefs ? { order: prefs.toolbarOrder, labels: prefs.toolbarLabels,
       setOrder: (toolbarOrder) => updatePrefs((values) => ({ ...values, toolbarOrder })),
       setLabels: (toolbarLabels) => updatePrefs((values) => ({ ...values, toolbarLabels })) } : undefined}
@@ -251,14 +250,15 @@ export function OrganizerSidebar(props: PluginSidebarViewProps & { index: Worksp
     displayError={device.status === "invalid" || device.status === "error" ? device.error : device.saveError} />;
 }
 
-function WorkspaceTree({ theme, navigation, active, layout, settings, runtime, collapsed, toggleCollapsed, setCollapsed, canCollapse, sort, setSort, canSort, groupBy, setGroupBy, toolbar, hostChoice, stickyHeaders, groupColorFill, displayError, index, icons, labelColors, card, openCardSettings, cardMode, remoteWorkspaces, openInBrowser, resolveLinks }: PluginSidebarViewProps & {
+function WorkspaceTree({ theme, navigation, active, layout, settings, runtime, collapsed, toggleCollapsed, setCollapsed, canCollapse, sort, setSort, canSort, groupBy, setGroupBy, toolbar, hostChoice, localHosts, stickyHeaders, groupColorFill, displayError, index, labelColors, card, openCardSettings, cardMode, remoteWorkspaces, openInBrowser, resolveLinks }: PluginSidebarViewProps & {
+  localHosts: ReadonlySet<string>;
   settings: ReadySettings; runtime: IndexEvent | null; collapsed: string[]; toggleCollapsed: (id: string) => void;
   setCollapsed: (ids: string[], collapse: boolean) => void;
   sort: SortMode; setSort: (sort: SortMode) => void; canSort: boolean; groupBy: GroupBy; setGroupBy: (groupBy: GroupBy) => void;
   toolbar?: { order: readonly string[]; labels: boolean; setOrder: (order: ToolbarChip[]) => void; setLabels: (labels: boolean) => void };
   hostChoice?: { hosts: { id: string; label: string }[]; current: string | null; choose: (id: string) => void };
   stickyHeaders: boolean; groupColorFill: GroupColorFill;
-  canCollapse: boolean; displayError: string | null; index: WorkspaceIndex; icons?: ProjectIconStore; labelColors?: LabelColorStore; card: CardConfig; openCardSettings?: () => void;
+  canCollapse: boolean; displayError: string | null; index: WorkspaceIndex; labelColors?: LabelColorStore; card: CardConfig; openCardSettings?: () => void;
   cardMode: { ready: boolean; value: CardMode; set: (mode: CardMode) => void }; remoteWorkspaces?: RemoteWorkspaces; resolveLinks?: ResolveLinks;
   openInBrowser?: (url: string, workspace: WorkspaceRef) => void;
 }) {
@@ -272,9 +272,8 @@ function WorkspaceTree({ theme, navigation, active, layout, settings, runtime, c
   const hosts = useHosts();
   // Rows follow each host's badge choice in Paseo (Name, Icon or Hidden), with Paseo's defaults.
   const hostAppearance = readHostAppearance();
-  const hostBadgeFor = (hostId: string) => hostBadge(hostAppearance.get(hostId)?.badge, hostId === runtime?.hostId);
-  const remote = useRemoteWorkspaces(remoteWorkspaces,
-    hosts.filter((host) => host.status === "online" && host.serverId !== runtime?.hostId).map((host) => host.serverId));
+  const hostBadgeFor = (hostId: string) => hostBadge(hostAppearance.get(hostId)?.badge, localHosts.has(hostId));
+  const remote = useRemoteWorkspaces(remoteWorkspaces, hosts, runtime?.hostId);
   // PR links and git status: this installation's host from the daemon side, every other host from its own workspace list.
   const indexEntries = runtime?.entries;
   const entriesById = useMemo(() => new Map(indexEntries?.map((entry) => [entry.id, entry])), [indexEntries]);
@@ -480,7 +479,7 @@ function WorkspaceTree({ theme, navigation, active, layout, settings, runtime, c
       const badge = hostBadgeFor(ref.hostId);
       return <WorkspaceRow key={ref.key} reference={ref} theme={theme} navigation={navigation} now={now} openInBrowser={openInBrowser}
         active={ref.key === active.workspace?.key} details={value.workspaces[ref.key] ?? defaultDetails} {...(agentsByWorkspace.get(ref.key) ?? noWorkspaceAgents)}
-        github={githubFor(ref.hostId, ref.id)} card={card} icons={icons} installationHostId={runtime?.hostId} labelList={labelList}
+        github={githubFor(ref.hostId, ref.id)} card={card} labelList={labelList}
         git={entry?.git ?? null} detectedLinks={entry?.links ?? defaultDetails.links}
         hostLabel={hosts.length > 1 && badge !== "hidden" ? hostLabels.get(ref.hostId) : undefined}
         hostIconOnly={badge === "icon"} hostColor={hostAppearance.get(ref.hostId)?.color ?? null}
@@ -533,7 +532,7 @@ function WorkspaceTree({ theme, navigation, active, layout, settings, runtime, c
       return <View key={id} style={{ zIndex: buckets.length - position + 1, marginBottom: 6 }}>
         <GroupHeader theme={theme} title={bucket.title} count={bucket.items.length} open={!isCollapsed} animate={!searching} sticky={stickyAt(0)}
           canCollapse={canCollapse && !searching} onToggle={() => toggleCollapsed(id)}
-          leading={project ? <ProjectIconView project={project} store={icons} installationHostId={runtime?.hostId} size={font.sm} color={theme.colors.foregroundMuted} />
+          leading={project ? <ProjectIcon project={project} size={font.sm} />
             : hostColor ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: identityText(hostColor, isDarkSurface(theme.colors.surface0)) }} /> : undefined} />
         <Collapsible open={!isCollapsed} animate={!searching}>{() => renderRows(bucket.items, bucket.key, undefined)}</Collapsible>
       </View>;
@@ -595,10 +594,11 @@ function WorkspaceTree({ theme, navigation, active, layout, settings, runtime, c
   // Back and forward through the workspaces opened this session, skipping any since archived.
   const visibleRefs = useWorkspaces({ where: visibleWorkspace });
   const openable = new Set(visibleRefs.map((ref) => ref.key));
-  // Workspaces created with a group picked on the New workspace screen are filed into it once they appear, then
-  // their pick is cleared. Only workspaces the organizer has never stored details for are filed.
+  // The New workspace picker reads the creating host's groups. Only that host's sidebar may consume its pick,
+  // even when another host happens to use the same group ID.
   const groupRequests = visibleRefs.flatMap((ref) => {
-    const groupId = entryFor(ref.hostId, ref.id)?.group ?? null;
+    if (ref.hostId !== runtime?.hostId) return [];
+    const groupId = entriesById.get(ref.id)?.group;
     return groupId ? [{ ref, groupId }] : [];
   });
   const groupRequestKey = groupRequests.map((request) => `${request.ref.key}=${request.groupId}`).join("|");
@@ -668,7 +668,7 @@ function WorkspaceTree({ theme, navigation, active, layout, settings, runtime, c
       <SearchToolbar theme={theme} criteria={{ query, filters }} onChange={(next) => { setQuery(next.query); setFilters(next.filters); }}
         tags={tagOptions}
         hosts={hosts.map((host) => ({ id: host.serverId, label: host.label }))}
-        projects={projectOptions} filterCountsQuery={filterCountsQuery} icons={icons} installationHostId={runtime?.hostId} labelColors={labelColors}
+        projects={projectOptions} filterCountsQuery={filterCountsQuery} labelColors={labelColors}
         value={value} revision={settings.revision} save={save} disabled={busy} onReload={() => void settings.reload()}
         sort={sort} onSortChange={setSort} sortDisabled={!canSort}
         groupBy={groupBy} onGroupByChange={setGroupBy} onNewGroup={busy ? undefined : () => { setGroupBy("groups"); setEditor({ kind: "group", parentId: null }); }}

@@ -18,8 +18,7 @@ export function prBucket(states: readonly string[]): string {
   return states.length ? "unknown" : "none";
 }
 
-// Newer Paseo versions allow a workspace without a project, whose project fields are all null; the 0.16 plugin types
-// this package builds against don't say so. Such workspaces share one group and one filter choice across hosts.
+// Workspaces without a project share one group and one filter choice across hosts.
 export const NO_PROJECT = { key: "none", title: "No project" };
 export function projectBucket(workspace: { project: { key: string } | null; projectDisplayName: string | null }): { key: string; title: string } {
   return workspace.project ? { key: workspace.project.key, title: workspace.projectDisplayName ?? workspace.project.key } : NO_PROJECT;

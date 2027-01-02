@@ -27,8 +27,8 @@ Done means all three pass, and you have observed the behaviour in the preview, n
 - **Host-scoped settings:** every host-scoped `defineSettings` document must be registered with `server.registerSettings` in `index.server.ts`, or the client gets "does not contribute RPC settings.*.read". A test enforces this.
 - **Settings versions:** 0.1.0 was published with every settings document at version 1, so saved settings must keep working from here on. A schema change bumps the document's `version` and adds a `migrate` that parses every older version; a new field also gets `.catch().default()` so a missing or bad value falls back. Adding a choice to an enum needs no bump: saved documents stay valid, and an older version's `.catch()` falls back instead of refusing the whole document as a bump would. Paseo refuses settings saved under a newer version than the plugin's. `preferences` is per device; `organization`, `cards` and `celebration` are per host.
 - **RPC limits:** RPC names match `/^[a-z][a-z0-9._-]*$/`, and paged queries take `limit` ≤ 200.
+- **Multiple hosts:** Pass the full project ref to Paseo's `ProjectIcon` on rows, group headers and filters. The sidebar's group source can be remote. Only the creating host can file a new workspace's group pick. Paseo 0.21+ restores established workspace subscriptions across connection changes.
 - **Data Paseo doesn't expose to plugins** is read from its private storage. These interfaces are unpublished, so keep the readers small and failure-tolerant:
-  - project icons: `~/.paseo/projects/icons/<sha256(projectId)>.bin`, plus discovery in the project folder
   - label colors: `~/.paseo/projects/workspace-labels.json`
   - host colors and badges, and which hosts are this computer's (a `direct` connection to a loopback address): localStorage `@paseo:daemon-registry`
   - the device's Groups from pick, read before any sidebar draws: localStorage `@paseo:plugin-device-settings:<plugin id>/preferences`

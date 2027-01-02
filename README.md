@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/ajma/paseo-workspace-organizer/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ajma/paseo-workspace-organizer/actions/workflows/ci.yml/badge.svg"></a>
-  <img alt="Paseo 0.16 or later" src="https://img.shields.io/badge/Paseo-0.16%2B-8b5cf6">
+  <img alt="Paseo 0.21 or later" src="https://img.shields.io/badge/Paseo-0.21%2B-8b5cf6">
   <img alt="Desktop, web and mobile" src="https://img.shields.io/badge/runs%20on-desktop%20%C2%B7%20web%20%C2%B7%20mobile-0ea5e9">
   <img alt="Version 0.1.6" src="https://img.shields.io/badge/version-0.1.6-10b981">
 </p>
@@ -79,15 +79,15 @@ When you run a dozen agents at once, a flat list of workspaces stops working. **
 - **Per-device preferences** for title lines, the toolbar, sticky headers and where links open.
 
 ### 🌐 Built for many hosts
-- See workspaces from **every connected host** in one list, with each host's color and badge.
+- See workspaces from **every connected host** in one list, with each host's color and badge. Remote rows keep their last reported Git and PR details during a brief disconnect.
 - **Finds PRs automatically**, from Paseo's own detection or through `gh` on the daemon machine.
 
 ## What's built in
 
 | Area | Feature |
 |---|---|
-| **Groups** | Nested custom groups · group colors (header, or the whole group) · drag-and-drop workspaces and groups · Group field on the New workspace screen · Group by Host / Project / PR status / None · Ungrouped section · collapse/expand all · animated collapse · sticky group headers (setting) |
-| **Rows** | Project icon or agent mark · status bar on the left edge · title (1–4 lines) · last activity · agent, model, thinking level · project › workspace · branch with dirty, ahead and behind · folder or full path · labels and tags with `+N` · PRs and issues with state, CI and review · subagent summary · run timer · notes · host badge |
+| **Groups** | Nested custom groups · group colors (header, or the whole group) · drag-and-drop workspaces and groups · Group field for the selected host on the New workspace screen · Group by Host / Project / PR status / None · Ungrouped section · collapse/expand all · animated collapse · sticky group headers (setting) |
+| **Rows** | Paseo project icons across hosts or agent marks · status bar on the left edge · title (1–4 lines) · last activity · agent, model, thinking level · project › workspace · branch and Git status that refresh as you work · folder or full path · labels and tags with `+N` · PRs and issues with state, CI and review · subagent summary · run timer · notes · host badge |
 | **Views** | Simple / Full / Custom views · per-field toggles · labels shown · title lines · simple rows on phones · live sample in settings |
 | **Details** | Hover panel with every field in full · clickable PR and issue links · long-press on phones |
 | **Search** | Text search · ⌘K Command Center results by PR or issue number · filters (status, tags, host, project, PR) with counts · two-level and emoji tags · saved searches |
@@ -102,7 +102,7 @@ See the [**user guide**](docs/guide.md) for exactly how each feature behaves.
 
 ## Quick start
 
-1. **Check your version.** Run Paseo **0.16 or later** on both the app and the daemon.
+1. **Check your version.** Run Paseo **0.21 or later** on both the app and the daemon.
 2. **Install the plugin:**
    ```sh
    paseo plugin install npm:@ajma/paseo-workspace-organizer
@@ -132,7 +132,7 @@ Then press **Group → New group** and start dragging workspaces in. Row fields,
 - **Mouse side buttons** don't reach Paseo with some mice on macOS. Turn on **Back and forward with ⌘[ and ⌘]** in the plugin's Sidebar settings, then set the buttons to send ⌘[ and ⌘] in the mouse's software.
 - **Merge celebrations** show on the desktop app and the web, not on phones. To archive from a celebration, turn off Paseo's automatic archiving after merge.
 - **Command Center results, automatic PR lookup and merge celebrations** follow the host where the plugin is installed. Install it on each host where you want them, at the same version.
-- **Groups live on one host.** With the plugin on several hosts, each keeps its own groups and the sidebar uses one host's: the only one running it, else this computer's. Switch with **⋯ → Groups from** (saved on each device; on a phone, pick the host you want).
+- **Groups live on one host.** With the plugin on several hosts, each keeps its own groups and the sidebar uses one host's: the only one running it, else this computer's. Switch with **⋯ → Groups from** (saved on each device; on a phone, pick the host you want). A group picked during workspace creation waits until the sidebar uses that host’s groups.
 
 ## Development
 

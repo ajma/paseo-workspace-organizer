@@ -2,7 +2,20 @@
 import { Pressable, Switch, Text, View } from "react-native";
 import { createElement, useState, type ReactNode } from "react";
 import { previewIcons } from "./lucide-icons";
-import type { IconProps } from "@getpaseo/plugin/client/ui";
+import type { IconProps, ProjectIconProps } from "@getpaseo/plugin/client/ui";
+import { identityColor, identityColorNames } from "../shared/identity-colors";
+
+// Simulate Paseo's lettered fallback for the fictional projects in the preview.
+export function ProjectIcon({ project, size = 16, displayName, testID }: ProjectIconProps) {
+  const hash = Array.from(project.key).reduce((value, ch) => (value * 31 + ch.charCodeAt(0)) >>> 0, 0);
+  const color = identityColor(identityColorNames[hash % identityColorNames.length]);
+  return <View testID={testID ?? `project-icon:${project.hostId}:${project.id}`}
+    style={{ width: size, height: size, borderRadius: Math.round(size / 4), backgroundColor: color, alignItems: "center", justifyContent: "center" }}>
+    <Text style={{ fontSize: Math.max(9, size / 2), color: "#fff", fontWeight: "600" }}>
+      {Array.from(displayName || project.id)[0]?.toUpperCase() ?? "?"}
+    </Text>
+  </View>;
+}
 
 // The preview draws Paseo's real Lucide icons (and inline SVG marks) so layouts and screenshots look like the app;
 // tests keep icons textless.

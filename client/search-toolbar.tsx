@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from "react";
-import type { ProjectIconStore } from "./project-icons";
 import type { LabelColorStore } from "./label-colors";
 import { FilterMenuWithCounts, type FilterCountsQuery, type FilterOption, type FilterTab } from "./filter-menu";
 import { Pressable, Text, TextInput, View, type LayoutChangeEvent } from "react-native";
@@ -61,7 +60,7 @@ function IconButton({ theme, label, icon, onPress, pressed, disabled = false, hi
 }
 
 export function SearchToolbar({ theme, criteria, onChange, tags, hosts, projects, value, revision, save, disabled, onReload, sort, onSortChange, sortDisabled,
-  groupBy = "groups", onGroupByChange, onNewGroup, filterCountsQuery, view, openCardSettings, collapseAll, toolbar, hostChoice, history, icons, installationHostId, labelColors }: {
+  groupBy = "groups", onGroupByChange, onNewGroup, filterCountsQuery, view, openCardSettings, collapseAll, toolbar, hostChoice, history, labelColors }: {
   theme: Theme; criteria: SearchCriteria; onChange: (criteria: SearchCriteria) => void;
   tags: FilterOption[]; hosts: FilterOption[]; projects: FilterOption[];
   value: Organization; revision: string; save: Save; disabled: boolean; onReload: () => void;
@@ -78,7 +77,7 @@ export function SearchToolbar({ theme, criteria, onChange, tags, hosts, projects
   toolbar?: { order: readonly string[]; labels: boolean; setOrder: (order: ToolbarChip[]) => void; setLabels: (labels: boolean) => void };
   // Hosts running the plugin, when there are several: whose groups the sidebar uses.
   hostChoice?: { hosts: { id: string; label: string }[]; current: string | null; choose: (id: string) => void };
-  icons?: ProjectIconStore; installationHostId?: string; labelColors?: LabelColorStore;
+  labelColors?: LabelColorStore;
 }) {
   // Widths for fitting chips beside the icon buttons, from layout.
   const [widths, setWidths] = useState<Record<string, number>>({});
@@ -180,7 +179,7 @@ export function SearchToolbar({ theme, criteria, onChange, tags, hosts, projects
       {/* The dropdowns open below this row, over the list, and fade and slide in and out. */}
       <Dropdown theme={theme} open={filtersOpen} label="Filters">{() => <FilterMenuWithCounts theme={theme} tab={tab} onTab={setTab}
         filters={criteria.filters} onToggle={toggle} onSetTags={(tags) => onChange({ ...criteria, filters: { ...criteria.filters, tags } })}
-        onClose={() => setMenu(null)} tags={tags} hosts={hosts} projects={projects} query={filterCountsQuery} icons={icons} installationHostId={installationHostId}
+        onClose={() => setMenu(null)} tags={tags} hosts={hosts} projects={projects} query={filterCountsQuery}
         labelColors={labelColors} />}</Dropdown>
       <Dropdown theme={theme} open={menu === "saved"} label="Saved searches">{() => draft ? <View style={{ gap: 7, padding: 10 }}>
         <Field theme={theme} label="Search name" value={draft.name} onChangeText={(name) => { setDraft({ ...draft, name }); setError(null); }} />

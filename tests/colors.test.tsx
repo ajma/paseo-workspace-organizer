@@ -13,6 +13,19 @@ import { makeIndex, setWorkspaces, theme, workspace } from "../preview/host";
 
 afterEach(() => localStorage.clear());
 
+it("keeps the remote badge visible when that host supplies the groups", () => {
+  localStorage.setItem("@paseo:daemon-registry", JSON.stringify([
+    { serverId: "local", connections: [{ type: "direct", endpoint: "localhost:6767" }] },
+    { serverId: "box", connections: [] },
+  ]));
+  setWorkspaces([workspace("here", "Here"), workspace("there", "There", { hostId: "box" })]);
+  const index = makeIndex({ hostId: "box" });
+  render(<OrganizerSidebar theme={theme} layout={{ compact: false, platform: "web" }} index={index}
+    active={{ workspace: null, agent: null }} navigation={{ openWorkspace: vi.fn() } as any} dismiss={vi.fn()} />);
+  expect(screen.queryByLabelText("Host box")).toBeTruthy();
+  expect(screen.queryByLabelText("Host This Mac")).toBeNull();
+});
+
 it("reads Paseo's label colors and ignores malformed entries", async () => {
   const home = await mkdtemp(join(tmpdir(), "organizer-labels-"));
   await mkdir(join(home, "projects"), { recursive: true });

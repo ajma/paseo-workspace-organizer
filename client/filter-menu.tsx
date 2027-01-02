@@ -1,11 +1,10 @@
 import { useState, type ComponentProps } from "react";
-import { Icon } from "@getpaseo/plugin/client/ui";
+import { Icon, ProjectIcon } from "@getpaseo/plugin/client/ui";
 import { useWorkspaces, type ProjectRef } from "@getpaseo/plugin/client";
 import type { PluginWorkspaceSnapshot } from "@getpaseo/plugin";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { prFilterLabels, prFilters, statusLabels, statuses, type PrFilter, type WorkspaceFilters } from "../shared/search";
 import type { Theme } from "./controls";
-import { ProjectIconView, type ProjectIconStore } from "./project-icons";
 import { font } from "./typography";
 import { statusColor } from "./card";
 import { useLabelColors, type LabelColorStore } from "./label-colors";
@@ -57,13 +56,13 @@ function subLabel(group: string, tag: string): string {
   return tag.toLowerCase().startsWith(group.toLowerCase()) && rest ? rest : tag;
 }
 
-export function FilterMenu({ theme, tab, onTab, filters, onToggle, onSetTags, onClose, tags, hosts, projects, counts, icons, installationHostId, labelColors }: {
+export function FilterMenu({ theme, tab, onTab, filters, onToggle, onSetTags, onClose, tags, hosts, projects, counts, labelColors }: {
   theme: Theme; tab: FilterTab; onTab: (tab: FilterTab) => void; filters: WorkspaceFilters;
   onToggle: (tab: FilterTab, id: string) => void; onSetTags: (tags: string[]) => void; onClose: () => void;
   tags: FilterOption[]; hosts: FilterOption[]; projects: FilterOption[];
   // How many workspaces an option would show, with the search and the other tabs' selections applied.
   counts?: (category: FilterTab, id: string) => number;
-  icons?: ProjectIconStore; installationHostId?: string; labelColors?: LabelColorStore;
+  labelColors?: LabelColorStore;
 }) {
   const labels = useLabelColors(labelColors);
   // Sub-level tags start collapsed; checking a group expands it.
@@ -154,8 +153,7 @@ export function FilterMenu({ theme, tab, onTab, filters, onToggle, onSetTags, on
           accessibilityLabel={`Filter ${option.exact ? "exact " : ""}${current.singular} ${option.label}`} onPress={() => onToggle(tab, option.id)}
           style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingRight: 10, paddingLeft: option.exact ? 34 : 10, paddingVertical: 7 }}>
           <Checkbox theme={theme} state={checked ? "all" : "none"} />
-          {option.project ? <ProjectIconView project={option.project} store={icons} installationHostId={installationHostId}
-            size={font.md} color={theme.colors.foregroundMuted} /> : null}
+          {option.project ? <ProjectIcon project={option.project} size={font.md} /> : null}
           {tab === "statuses" ? <Dot color={statusColor(theme, option.id)} /> : null}
           {tab === "prs" ? <Dot color={prColors[option.id as PrFilter] ? identityText(prColors[option.id as PrFilter]!, dark) : theme.colors.foregroundMuted} /> : null}
           {tab === "hostIds" && hostColors.has(option.id) ? <Dot color={identityColor(hostColors.get(option.id)!)} /> : null}

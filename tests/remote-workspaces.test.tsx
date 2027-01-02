@@ -2,10 +2,13 @@ import { createRequire } from "node:module";
 import { join, dirname } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
-import { createRemoteWorkspaces } from "../client/remote-workspaces";
+import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { createRemoteWorkspaces, useRemoteWorkspaces } from "../client/remote-workspaces";
+import type { PluginHostSummary } from "@getpaseo/plugin/client";
 import { OrganizerSidebar } from "../client/sidebar";
-import { makeIndex, resetHost, setWorkspaces, theme, workspace } from "../preview/host";
+import { getOrganization, makeIndex, metadataCalls, resetHost, setWorkspaces, theme, workspace } from "../preview/host";
+import { GROUP_METADATA_KEY } from "../shared/new-workspace-group";
+import { workspaceKey } from "../shared/organization";
 
 function fakeHost(entries: any[]) {
   let observer: any;
@@ -17,6 +20,27 @@ const remotePr = { id: "mini-1", name: "stingy-catfish", title: "Diagnose watch 
   githubRuntime: { pullRequest: { url: "https://github.com/o/r/pull/9001", state: "OPEN", isMerged: false, isDraft: false, checksStatus: "success", reviewDecision: "approved" },
     refreshedAt: new Date().toISOString() },
   gitRuntime: { currentBranch: "watch-ghosting", isDirty: true, aheadOfOrigin: 2, behindOfOrigin: 0 } };
+
+it("leaves another host's group picks intact, even when a group ID exists on both hosts", async () => {
+  resetHost();
+  const picks = ["active", "only-on-mini"];
+  setWorkspaces(picks.map((id) => workspace(id, id, { hostId: "mini" })));
+  const mini = fakeHost(picks.map((id) => ({ ...remotePr, id, metadata: { [GROUP_METADATA_KEY]: id } })));
+  const store = createRemoteWorkspaces(() => mini.paseo);
+  const sidebar = (index: ReturnType<typeof makeIndex>) => <OrganizerSidebar theme={theme}
+    layout={{ compact: false, platform: "web" }} index={index} remoteWorkspaces={store}
+    active={{ workspace: null, agent: null }} navigation={{ openWorkspace: vi.fn() } as any} dismiss={vi.fn()} />;
+  const view = render(sidebar(makeIndex()));
+  await screen.findAllByLabelText("PR 9001");
+  expect(metadataCalls).toEqual([]);
+  const key = workspaceKey("mini", "active");
+  expect(getOrganization().workspaces[key]).toBeUndefined();
+  const own = makeIndex({ hostId: "mini", entries: [{ id: "active", name: "active", group: "active", links: [] }] });
+  view.rerender(sidebar(own));
+  await waitFor(() => expect(getOrganization().workspaces[key]?.groupId).toBe("active"));
+  expect(metadataCalls).toContainEqual({ hostId: "mini", id: "active", patch: { [GROUP_METADATA_KEY]: null } });
+  store.dispose();
+});
 
 it("follows each other host's workspace list, applies updates, and stops hosts that leave", async () => {
   const mini = fakeHost([remotePr]);
@@ -32,6 +56,54 @@ it("follows each other host's workspace list, applies updates, and stops hosts t
   expect(mini.unobserve).toHaveBeenCalledOnce();
   expect(mini.release).toHaveBeenCalledOnce();
   expect(changed).toHaveBeenCalled();
+  store.dispose();
+});
+
+it("keeps one subscription and the last snapshot through failover, then forgets a removed host", async () => {
+  const mini = fakeHost([remotePr]);
+  const connect = vi.fn(() => mini.paseo);
+  const store = createRemoteWorkspaces(connect);
+  const local = { serverId: "local", label: "Local", status: "online" } as const;
+  const hosts = (status: PluginHostSummary["status"]) => [local, { serverId: "mini", label: "Mini", status }];
+  const view = renderHook((configured: PluginHostSummary[]) => useRemoteWorkspaces(store, configured, "local"),
+    { initialProps: hosts("offline") });
+  expect(connect).not.toHaveBeenCalled();
+  view.rerender(hosts("online"));
+  await waitFor(() => expect(store.get("mini", "mini-1")).toBe(remotePr));
+  view.rerender(hosts("offline"));
+  view.rerender(hosts("connecting"));
+  expect(store.get("mini", "mini-1")).toBe(remotePr);
+  expect(mini.release).not.toHaveBeenCalled();
+  view.rerender(hosts("online"));
+  expect(mini.list).toHaveBeenCalledOnce();
+  act(() => mini.observer().snapshot({ entries: [{ ...remotePr, id: "mini-2" }] }));
+  expect(store.get("mini", "mini-1")).toBeUndefined();
+  expect(store.get("mini", "mini-2")).toBeTruthy();
+  view.rerender(hosts("offline"));
+  view.rerender([local]);
+  expect(mini.release).toHaveBeenCalledOnce();
+  expect(store.get("mini", "mini-2")).toBeUndefined();
+  view.rerender(hosts("online"));
+  await waitFor(() => expect(store.get("mini", "mini-1")).toBe(remotePr));
+  view.unmount();
+  expect(mini.release).toHaveBeenCalledTimes(2);
+  store.dispose();
+});
+
+it("cancels a first page interrupted by a disconnect and ignores its late result", async () => {
+  let finish!: (result: any) => void;
+  const mini = fakeHost([remotePr]);
+  const late = { release: vi.fn(), subscribe: vi.fn() };
+  mini.list.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+  const store = createRemoteWorkspaces(() => mini.paseo);
+  store.sync(["mini"]);
+  store.sync([], ["mini"]);
+  expect(mini.list.mock.calls[0][0].signal.aborted).toBe(true);
+  store.sync(["mini"]);
+  finish({ subscription: late });
+  await vi.waitFor(() => expect(store.get("mini", "mini-1")).toBe(remotePr));
+  expect(late.subscribe).not.toHaveBeenCalled();
+  expect(late.release).toHaveBeenCalledOnce();
   store.dispose();
 });
 

@@ -109,9 +109,9 @@ export function useHosts() { return [...new Set(workspaces.map((item) => item.ho
 export const openedLinks: string[] = [];
 export async function openExternalUrl(url: string) { openedLinks.push(url); }
 // The showcase passes its own index entries (git status, detected PRs) and GitHub statuses.
-export function makeIndex(extra: { entries?: any[]; github?: Record<string, any> } = {}) {
+export function makeIndex(extra: { hostId?: string; entries?: any[]; github?: Record<string, any> } = {}) {
   const status = (state: string, checks: string | null = null, review: string | null = null) => ({ state, checks, review, updatedAt: "2026-11-11T12:00:00Z", stale: false, error: null });
-  const snapshot = { hostId: "local", entries: extra.entries ?? [], organization: null, error: null, github: { ...extra.github,
+  const snapshot = { hostId: extra.hostId ?? "local", entries: extra.entries ?? [], organization: null, error: null, github: { ...extra.github,
     "https://github.com/getpaseo/paseo/pull/412": status("open", "success", "approved"),
     "https://github.com/getpaseo/paseo/pull/427": status("draft", "pending", "pending"),
     "https://github.com/getpaseo/paseo/issues/385": status("closed"),
