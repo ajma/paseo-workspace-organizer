@@ -249,6 +249,9 @@ it("looks a bare PR or issue number up in the workspace's repository when saving
   fireEvent.change(add(), { target: { value: "#42" } });
   fireEvent.click(screen.getByRole("button", { name: "Add link" }));
   await waitFor(() => expect(screen.getByRole("button", { name: "Remove PR getpaseo/paseo#42" })).toBeTruthy());
+  // React Native Web hands a button its new press handler just after drawing it, so on a slow machine Save could still
+  // have the one from during the lookup, which does nothing.
+  await act(async () => {});
   fireEvent.click(screen.getByRole("button", { name: "Save workspace" }));
   await waitFor(() => expect(getOrganization().workspaces[workspaceKey("local", "notes")].links.map((link: { url: string }) => link.url)).toEqual(["https://github.com/getpaseo/paseo/pull/42"]));
   expect(resolveLinks).toHaveBeenLastCalledWith(expect.objectContaining({ hostId: "local", workspaceId: "notes", numbers: [42] }));
