@@ -6,7 +6,6 @@ import { githubStatusSchema } from "./github-status";
 export const indexEntrySchema = z.object({
   id: z.string(), name: z.string(), branch: z.string().nullable(),
   labels: z.array(z.string()), links: z.array(githubLinkSchema),
-  // Git status is only known for workspaces on the installation's host.
   git: z.object({ dirty: z.boolean().nullable(), ahead: z.number().nullable(), behind: z.number().nullable() }).nullable().default(null),
   // The group picked for it on the New workspace screen, until the sidebar files it there.
   group: z.string().nullable().default(null),

@@ -57,10 +57,10 @@ When you run a dozen agents at once, a flat list of workspaces stops working. **
 
 ### ⚡ Move quickly
 
-<img src="assets/screenshots/archive.png" width="360" alt="Archiving asks first with Cancel and a red Archive button">
+<img src="assets/screenshots/archive.png" width="360" alt="The workspace has uncommitted changes and three commits ahead. Cancel or archive anyway.">
 
 - **Back and Forward** through the workspaces you've opened, like a browser: buttons, **⌘← / ⌘→**, your mouse's side buttons, or **⌘[ / ⌘]**, which a setting takes over from Paseo's Previous and Next workspace.
-- **Safe archiving.** Confirm with a red Archive button, or press **⌘⇧⌫** twice, and the row slides away.
+- **Check before archiving.** See whether the working tree is clean and how many commits are ahead. Confirm on the row or press **⌘⇧⌫** again.
 - **Links open where you work.** PRs and issues open as a Paseo browser tab in the workspace, or in your default browser if you prefer (a setting).
 - **Quick actions** in every row's ⋯ menu: edit notes, tags and links (a list with a remove button for each, issues before PRs), rename, copy path or branch, pin.
 
@@ -69,7 +69,7 @@ When you run a dozen agents at once, a flat list of workspaces stops working. **
 <img src="assets/screenshots/celebration.png" width="680" alt="Confetti falling over the sidebar, with a Work shipped! recap of a merged PR and the issue it closed, and Open workspace and Archive workspace buttons">
 
 - **Confetti when a PR merges**, across the whole window, with a recap of the PR and the issues it closes.
-- **Then decide**: close it, **open the workspace** (⌥O) or **archive it** (⌥A) right from the recap.
+- **Check Git status** in the recap, then close it, **open the workspace** (⌥O) or **archive it** (⌥A).
 - **Your words, your confetti.** Pick the verb and emoji, hide the issue recap, or change the confetti's size, speed and amount. Reduced motion skips the falling pieces.
 
 ### 🎛️ Make it yours
@@ -92,9 +92,9 @@ When you run a dozen agents at once, a flat list of workspaces stops working. **
 | **Details** | Hover panel with every field in full · clickable PR and issue links · long-press on phones |
 | **Search** | Text search · ⌘K Command Center results by PR or issue number · filters (status, tags, host, project, PR) with counts · two-level and emoji tags · saved searches |
 | **Navigation** | Back / Forward history with ⌘← / ⌘→, ⌘[ / ⌘] and mouse side buttons · open-workspace outline · Current workspace button that scrolls to it and opens its collapsed groups · links open in a Paseo browser tab or your default browser (setting) |
-| **Actions** | Archive with confirmation and slide-away animation · ⌘⇧⌫ archive shortcut · edit details · rename · copy path · copy branch · pin / unpin |
+| **Actions** | Git check before archive · confirmation and slide-away animation · ⌘⇧⌫ archive shortcut · edit details · rename · copy path · copy branch · pin / unpin |
 | **Toolbar** | Search · Filters · Saved · View · Group · Sort · reorderable chips · ⋯ menu with Groups from (when several hosts run it), button labels toggle and plugin settings · hover hints · two-line layout in narrow sidebars |
-| **Celebrations** | Confetti and a recap when a PR merges · open or archive the workspace from the recap · ⌥O / ⌥A shortcuts · verb, emoji, issue recap and confetti settings · preview from ⌘K · desktop and web |
+| **Celebrations** | Confetti and a recap when a PR merges · check Git status, open or archive the workspace from the recap · ⌥O / ⌥A shortcuts · verb, emoji, issue recap and confetti settings · preview from ⌘K · desktop and web |
 | **GitHub** | Paseo-detected PRs · automatic PR lookup by branch via `gh` · manual PR and issue links across repositories · bare #numbers looked up in the workspace's repository · issues named in a workspace's title or branch linked automatically · status cached and refreshed |
 | **Polish** | Paseo-native look · smooth animations that respect reduced motion · per-window view · per-device preferences · settings shared across clients |
 

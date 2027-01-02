@@ -56,7 +56,7 @@ export function SettingsScreen({
         <SettingsCard>
           <SettingsSwitch
             label="Celebrate merged work"
-            hint="Show a celebration when a workspace with a merged pull request is archived."
+            hint="Show a celebration when a workspace’s pull request merges."
             value={values.enabled}
             disabled={saving}
             onValueChange={(value) => set("enabled", value)}

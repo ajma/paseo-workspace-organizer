@@ -9,6 +9,8 @@ import {
 } from "react-native";
 import type { PluginHostProps } from "@getpaseo/plugin/client";
 import { confettiOptions, headline, type CelebrationSettings } from "../../shared/celebration/settings";
+import { useArchiveCheck } from "../archive-check";
+import type { OverlayRootProps } from "./root";
 import type { CelebrationStore } from "./store";
 import { Confetti } from "./confetti.web";
 import type { CelebrationShortcuts } from "./shortcuts";
@@ -24,7 +26,7 @@ function useReducedMotion() {
       .catch(() => {});
     return () => {
       active = false;
-      subscription.remove();
+      subscription?.remove();
     };
   }, []);
   return reduced;
@@ -34,12 +36,14 @@ export function CelebrationOverlay({
   layout,
   store,
   settings,
+  checkGit,
   onArchive,
   onOpenWorkspace,
   shortcuts,
 }: Pick<PluginHostProps, "theme" | "layout"> & {
   store: CelebrationStore;
   settings: CelebrationSettings;
+  checkGit: OverlayRootProps["checkGit"];
   onArchive?: (workspaceId: string) => Promise<void>;
   onOpenWorkspace?: (workspaceId: string) => void;
   shortcuts?: CelebrationShortcuts;
@@ -52,6 +56,7 @@ export function CelebrationOverlay({
   );
   const reduced = useReducedMotion();
   const { width, height } = useWindowDimensions();
+  const top = height < 540 ? 16 : layout.compact ? 64 : 48;
   const options = useMemo(() => confettiOptions(settings), [settings]);
   const [archiveError, setArchiveError] = useState<string | null>(null);
   function isCurrent() {
@@ -90,7 +95,7 @@ export function CelebrationOverlay({
             pointerEvents="box-none"
             style={{
               position: "absolute",
-              top: layout.compact ? 64 : 48,
+              top,
               left: 16,
               right: 16,
               alignItems: "center",
@@ -102,7 +107,7 @@ export function CelebrationOverlay({
               style={{
                 width: "100%",
                 maxWidth: layout.compact ? 440 : 520,
-                maxHeight: height * (layout.compact ? 0.5 : 0.55),
+                maxHeight: Math.min(height - top - 16, Math.max(440, height * 0.55)),
                 backgroundColor: theme.colors.surface1,
                 borderColor: theme.colors.border,
                 borderWidth: 1,
@@ -138,6 +143,8 @@ export function CelebrationOverlay({
                 >
                   {headline(settings)}
                 </Text>
+              </View>
+              <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 8 }}>
                 <Text
                   style={{
                     color: theme.colors.foreground,
@@ -150,25 +157,23 @@ export function CelebrationOverlay({
                 <Text style={{ color: theme.colors.foregroundMuted, fontSize: 13 }}>
                   {event.workspaceName}
                 </Text>
-              </View>
-              {settings.showIssues && event.issues.length > 0 && (
-                <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 8 }}>
-                  {event.issues.map((issue) => (
-                    <View key={issue.number} style={{ gap: 4 }}>
-                      <Text style={{ color: theme.colors.foreground, fontWeight: "600" }}>
-                        #{issue.number}: {issue.title}
-                      </Text>
-                      <Text style={{ color: theme.colors.foregroundMuted, lineHeight: 19 }}>
-                        {issue.summary}
-                      </Text>
-                    </View>
-                  ))}
-                </ScrollView>
-              )}
+                {settings.showIssues && event.issues.map((issue) => (
+                  <View key={issue.number} style={{ gap: 4 }}>
+                    <Text style={{ color: theme.colors.foreground, fontWeight: "600" }}>
+                      #{issue.number}: {issue.title}
+                    </Text>
+                    <Text style={{ color: theme.colors.foregroundMuted, lineHeight: 19 }}>
+                      {issue.summary}
+                    </Text>
+                  </View>
+                ))}
+              </ScrollView>
               <CelebrationActions
                 key={event.id}
+                compact={layout.compact}
                 theme={theme}
                 workspaceId={event.workspaceId}
+                checkGit={checkGit}
                 onArchive={onArchive}
                 onArchiveError={setArchiveError}
                 onOpenWorkspace={onOpenWorkspace}
@@ -234,8 +239,10 @@ function ArchiveErrorDialog({
 }
 
 function CelebrationActions({
+  compact,
   theme,
   workspaceId,
+  checkGit,
   onArchive,
   onArchiveError,
   onOpenWorkspace,
@@ -243,8 +250,10 @@ function CelebrationActions({
   isCurrent,
   shortcuts,
 }: {
+  compact: boolean;
   theme: PluginHostProps["theme"];
   workspaceId?: string;
+  checkGit: OverlayRootProps["checkGit"];
   onArchive?: (workspaceId: string) => Promise<void>;
   onArchiveError: (message: string) => void;
   onOpenWorkspace?: (workspaceId: string) => void;
@@ -254,7 +263,14 @@ function CelebrationActions({
 }) {
   const [error, setError] = useState<string | null>(null);
   const archivingRef = useRef(false);
-  const archiveDisabled = !workspaceId || !onArchive;
+  const canArchive = Boolean(workspaceId && onArchive);
+  const confirmation = useArchiveCheck({
+    checkGit: () => workspaceId ? checkGit(workspaceId) : Promise.resolve(null), onArchive: () => void archive(), preview: canArchive,
+  });
+  const { review } = confirmation;
+  const archiveDisabled = !canArchive || !review;
+  const override = review?.warning && !review.needsConfirmation;
+  const archiveLabel = override ? "Archive anyway" : review?.needsConfirmation ? "Archive…" : "Archive workspace";
   const openDisabled = !workspaceId || !onOpenWorkspace;
   function openWorkspace() {
     if (!isCurrent() || !workspaceId || !onOpenWorkspace || archivingRef.current) return;
@@ -279,14 +295,15 @@ function CelebrationActions({
   useLayoutEffect(() => shortcuts?.subscribe({
     dismiss: onDismiss,
     openWorkspace: openDisabled ? undefined : openWorkspace,
-    archiveWorkspace: archiveDisabled ? undefined : () => void archive(),
-  }), [shortcuts, onDismiss, openDisabled, archiveDisabled, openWorkspace, archive]);
+    archiveWorkspace: archiveDisabled ? undefined : confirmation.press,
+  }), [shortcuts, onDismiss, openDisabled, archiveDisabled, openWorkspace, confirmation.press]);
   const button = {
     minHeight: 44,
     justifyContent: "center" as const,
     alignItems: "center" as const,
     borderRadius: 8,
-    paddingHorizontal: 16,
+    paddingHorizontal: compact ? 10 : 16,
+    flexGrow: compact ? 1 : 0,
   };
   return (
     <View style={{ gap: 8 }}>
@@ -294,6 +311,17 @@ function CelebrationActions({
         <Text accessibilityRole="alert" style={{ color: theme.colors.statusDanger }}>
           {error}
         </Text>
+      )}
+      {canArchive && (
+        <View style={{ gap: 4, borderTopWidth: 1, borderTopColor: theme.colors.border, paddingTop: 10 }}>
+          <Text accessibilityLiveRegion="polite" style={{ fontSize: 14, fontWeight: "600",
+            color: !review ? theme.colors.foregroundMuted : review.warning ? theme.colors.statusWarning : theme.colors.statusSuccess }}>
+            {review?.text ?? "Checking Git…"}
+          </Text>
+          {review?.changed && <Text style={{ color: theme.colors.foreground, fontSize: 13 }}>
+            Status changed{review.git?.branch ? ` on ${review.git.branch}` : ""}. Check again before archiving.
+          </Text>}
+        </View>
       )}
       <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 8 }}>
         <Pressable
@@ -312,17 +340,17 @@ function CelebrationActions({
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Archive workspace"
+          accessibilityLabel={archiveLabel}
           aria-keyshortcuts="Alt+A"
           accessibilityState={{ disabled: archiveDisabled }}
           disabled={archiveDisabled}
-          onPress={() => void archive()}
-          style={{ ...button, flexDirection: "row", gap: 10, backgroundColor: theme.colors.accent, opacity: archiveDisabled ? 0.6 : 1 }}
+          onPress={confirmation.press}
+          style={{ ...button, flexDirection: "row", gap: 10, backgroundColor: override ? theme.colors.statusDanger : theme.colors.accent, opacity: archiveDisabled ? 0.6 : 1 }}
         >
-          <Text style={{ color: theme.colors.accentForeground, fontWeight: "600" }}>
-            Archive workspace
+          <Text style={{ color: override ? theme.colors.surface0 : theme.colors.accentForeground, fontWeight: "600" }}>
+            {archiveLabel}
           </Text>
-          <Text style={{ color: theme.colors.accentForeground, fontSize: 12 }}>
+          <Text style={{ color: override ? theme.colors.surface0 : theme.colors.accentForeground, fontSize: 12 }}>
             {shortcuts?.labels.archiveWorkspace ?? "Alt+A"}
           </Text>
         </Pressable>

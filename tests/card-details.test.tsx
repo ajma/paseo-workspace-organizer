@@ -122,3 +122,25 @@ it("keeps the details open while the pointer moves onto them, and opens their li
   expect(screen.queryByRole("tooltip", { name: "Workspace details" })).toBeNull();
   vi.useRealTimers();
 });
+
+it("refreshes an open details panel when the branch or Git status changes", () => {
+  vi.useFakeTimers();
+  try {
+    const model = sampleCard(Date.now());
+    const card = (branch: string, dirty: boolean | null) => <WorkspaceCardView theme={theme}
+      model={{ ...model, branch, git: { dirty, ahead: 0, behind: 0 } }} fields={new Set(cardFields)} labelLimit="all" titleLines="2" />;
+    const view = render(card("old-branch", true));
+    fireEvent.pointerEnter(screen.getByTestId("workspace-row"), { pointerType: "mouse" });
+    act(() => { vi.advanceTimersByTime(HOVER_DELAY_MS); });
+    const details = () => {
+      act(() => { vi.advanceTimersByTime(30); });
+      return screen.getByRole("tooltip").textContent;
+    };
+    expect(details()).toContain("uncommitted changes");
+    view.rerender(card("new-branch", false));
+    expect(details()).toContain("new-branch");
+    expect(details()).toContain("working tree clean");
+    view.rerender(card("new-branch", null));
+    expect(details()).toContain("Git status unknown");
+  } finally { vi.useRealTimers(); }
+});

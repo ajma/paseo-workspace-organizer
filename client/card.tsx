@@ -12,7 +12,8 @@ import { pascal } from "./lucide";
 import { blend, raise } from "../shared/group-colors";
 import { CardHoverProvider, Tip, useCardHover, useCardHoverControls } from "./tooltip";
 import { useDragging } from "./drag";
-import { ARCHIVE_CONFIRM_MS } from "../shared/archive";
+import type { CheckGit } from "../shared/archive";
+import { useArchiveCheck } from "./archive-check";
 import { Glow, Pulse, Spin } from "./motion";
 import { font } from "./typography";
 import { canFloat, showFloatingPanel, useRowVisible, type PanelLine } from "./web";
@@ -28,7 +29,7 @@ const LINE_INSET = 2;
 
 // What the hover buttons and ⋯ menu can do for a live workspace. The settings preview passes none.
 export type CardActions = {
-  onArchive: () => void; pinned: boolean; onTogglePin?: () => void;
+  setInspecting?: (open: boolean) => void; checkGit: CheckGit; onArchive: () => void; pinned: boolean; onTogglePin?: () => void;
   onEdit?: () => void; onRename?: () => void; onCopyPath?: () => void; onCopyBranch?: () => void;
 };
 
@@ -87,7 +88,7 @@ function IconButton({ theme, icon, label, onPress, children, danger = false }: {
   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={4}
     onHoverIn={() => touch(true)} onHoverOut={() => touch(false)}
     // As tall as the time it replaces, so showing the buttons never changes the row's height.
-    style={(state) => ({ height: 20, minWidth: 20, paddingHorizontal: children ? 7 : 0, borderRadius: 6,
+    style={(state) => ({ height: children ? 28 : 20, minWidth: 20, paddingHorizontal: children ? 10 : 0, borderRadius: 6,
       alignItems: "center", justifyContent: "center",
       backgroundColor: danger ? theme.colors.statusDanger : isHovered(state) ? theme.colors.surface2 : "transparent",
       opacity: danger && isHovered(state) ? 0.85 : 1 })}>
@@ -112,18 +113,20 @@ export function WorkspaceCardView({ theme, model, fields, labelLimit, titleLines
   // No details or hover buttons while something is being dragged.
   const dragging = useDragging() !== null;
   const hover = dragging ? { ...pointer, open: false, pointerInside: false } : pointer;
-  // Archive and ⋯ replace the time while the pointer is on the row. Plugins cannot undo an archive, so archive asks to
-  // be confirmed: Cancel and a red Archive button replace them for a few seconds, even if the pointer leaves the row.
   const [menuOpen, setMenuOpen] = useState(false);
-  const [confirmArchive, setConfirmArchive] = useState(false);
   useEffect(() => { if (!hover.pointerInside) setMenuOpen(false); }, [hover.pointerInside]);
+  const archive = useArchiveCheck({
+    checkGit: () => actions?.checkGit() ?? Promise.resolve(null), onArchive: () => actions?.onArchive(),
+  });
+  const review = archive.review;
+  const inspecting = (hover.open || menuOpen) && !archive.active;
+  const setInspecting = actions?.setInspecting;
   useEffect(() => {
-    if (!confirmArchive) return;
-    const timer = setTimeout(() => setConfirmArchive(false), ARCHIVE_CONFIRM_MS);
-    return () => clearTimeout(timer);
-  }, [confirmArchive]);
-  const pressArchive = () => { if (confirmArchive) { setConfirmArchive(false); actions?.onArchive(); } else setConfirmArchive(true); };
-  const showActions = Boolean(actions) && (hover.pointerInside || menuOpen || confirmArchive);
+    if (!inspecting || !setInspecting) return;
+    setInspecting(true);
+    return () => setInspecting(false);
+  }, [inspecting, setInspecting]);
+  const showActions = actions && !archive.active && (hover.pointerInside || menuOpen);
 
   // Every detail, one field per line, in the same pieces and colors as the row.
   const detailLines = () => {
@@ -143,7 +146,7 @@ export function WorkspaceCardView({ theme, model, fields, labelLimit, titleLines
   const setRow = useCallback((node: View | null) => { rowRef.current = node; nodeRef?.(node); }, [nodeRef]);
   const floating = canFloat();
   useEffect(() => {
-    if (!hover.open || !floating || !rowRef.current) return;
+    if (!hover.open || archive.active || !floating || !rowRef.current) return;
     let remove = () => {}, cancelled = false;
     const node = rowRef.current;
     node.measureInWindow((x, y, width, height) => {
@@ -159,9 +162,11 @@ export function WorkspaceCardView({ theme, model, fields, labelLimit, titleLines
         onPointer: (inside) => { if (inside) hover.enter("panel"); else hover.leave(); } });
     });
     return () => { cancelled = true; remove(); };
-  }, [hover.open, floating]);
+  }, [hover.open, archive.active, floating, model.branch, model.git?.dirty, model.git?.ahead, model.git?.behind]);
 
-  const items = fieldItems(model, theme, { fields, full: false, now: Date.now() });
+  // During confirmation the direct check takes precedence over any older dot and counts on the row.
+  const rowModel = archive.active ? { ...model, branch: review?.git ? review.git.branch : model.branch, git: null } : model;
+  const items = fieldItems(rowModel, theme, { fields, full: false, now: Date.now() });
   // A hovered or open row takes the theme's step up from its surface; over a colored group it takes the same step
   // over the group's tint, so the color still shows. Solid either way, as the hover buttons must hide the title.
   const raised = (target: string) => {
@@ -208,20 +213,28 @@ export function WorkspaceCardView({ theme, model, fields, labelLimit, titleLines
         {/* Above the title, which spans the line, so presses reach the buttons. */}
         {showActions ? <View style={{ position: "absolute", right: 0, top: 0, height: 20, flexDirection: "row", alignItems: "center", gap: 4,
           paddingLeft: 6, zIndex: 10, backgroundColor: active ? raised(theme.colors.surface2) : raised(theme.colors.surface1) }}>
-          {confirmArchive ? <>
-            <IconButton theme={theme} label="Cancel archive" onPress={() => setConfirmArchive(false)}>
-              <Text style={{ color: theme.colors.foregroundMuted, fontSize: font.xs, fontWeight: "500" }}>Cancel</Text>
-            </IconButton>
-            <IconButton theme={theme} label="Confirm archive" danger onPress={pressArchive}>
-              <Text style={{ color: "#FFFFFF", fontSize: font.xs, fontWeight: "600" }}>Archive</Text>
-            </IconButton>
-          </> : <>
-            <IconButton theme={theme} icon="Archive" label="Archive workspace" onPress={pressArchive} />
-            <IconButton theme={theme} icon="EllipsisVertical" label="Workspace actions" onPress={() => setMenuOpen((value) => !value)} />
-          </>}
+          <IconButton theme={theme} icon="Archive" label="Archive workspace" onPress={archive.press} />
+          <IconButton theme={theme} icon="EllipsisVertical" label="Workspace actions" onPress={() => setMenuOpen((value) => !value)} />
         </View> : null}
       </View>
     </View>
+    {archive.active ? <View style={{ gap: 5, padding: 8, borderRadius: 7, backgroundColor: theme.colors.surface0 }}>
+      <Text accessibilityLiveRegion="polite" style={{ color: !review ? muted : review.warning ? theme.colors.statusWarning : theme.colors.statusSuccess,
+        fontSize: font.sm, lineHeight: 18, fontWeight: "600" }}>
+        {review?.text ?? "Checking Git…"}
+      </Text>
+      {review?.changed ? <Text style={{ color: theme.colors.foreground, fontSize: font.xs }}>
+        Status changed{review.git?.branch ? ` on ${review.git.branch}` : ""}. Check again before archiving.
+      </Text> : null}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: 6 }}>
+        <IconButton theme={theme} label="Cancel archive" onPress={archive.cancel}>
+          <Text style={{ color: theme.colors.foreground, fontSize: font.sm }}>Cancel</Text>
+        </IconButton>
+        {review ? <IconButton theme={theme} label={review.warning ? "Archive anyway" : "Confirm archive"} danger onPress={archive.press}>
+          <Text style={{ color: theme.colors.surface0, fontSize: font.sm, fontWeight: "600" }}>{review.warning ? "Archive anyway" : "Archive"}</Text>
+        </IconButton> : null}
+      </View>
+    </View> : null}
       {/* Each field carries its "·" in a left gutter. The line is shifted left by one gutter and clipped, so the "·"
           before the first field of every wrapped line falls outside it and only separators between fields show. */}
       {items.length ? <View style={{ overflow: "hidden", zIndex: 4, marginLeft: LINE_INSET }}><View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center",
@@ -258,14 +271,14 @@ export function WorkspaceCardView({ theme, model, fields, labelLimit, titleLines
         actions.onCopyPath ? ["Copy path", actions.onCopyPath] as const : null,
         actions.onCopyBranch ? ["Copy branch name", actions.onCopyBranch] as const : null,
         actions.onTogglePin ? [actions.pinned ? "Unpin" : "Pin to top", actions.onTogglePin] as const : null,
-        ["Archive…", () => setConfirmArchive(true)] as const].filter((item) => item !== null).map(([label, run]) =>
+        ["Archive…", archive.press] as const].filter((item) => item !== null).map(([label, run]) =>
         <Pressable key={label} accessibilityRole="menuitem" accessibilityLabel={label} onPress={() => { setMenuOpen(false); run(); }}
           onHoverIn={() => hover.touch(true)} onHoverOut={() => hover.touch(false)}
           style={(state) => ({ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 6, backgroundColor: isHovered(state) ? theme.colors.surface2 : "transparent" })}>
           <Text style={{ color: label === "Archive…" ? theme.colors.statusDanger : theme.colors.foreground, fontSize: font.sm }}>{label}</Text>
         </Pressable>)}
     </Pressable> : null}
-    {hover.open && !floating ? (() => {
+    {hover.open && !archive.active && !floating ? (() => {
       // Phones have no hover or room beside the row, so a long press shows the details below the row instead.
       const { lines, notes } = detailLines();
       return <View accessibilityRole="text" accessibilityLabel="Workspace details" pointerEvents="none"
